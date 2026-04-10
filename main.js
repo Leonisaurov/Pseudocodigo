@@ -1,6 +1,6 @@
 // Función para guardar el contenido del textarea en una cookie
 function guardarTextoEnCookie() {
-    var textarea = document.querySelector('textarea');
+    var textarea = document.querySelector('code-input');
     var texto = textarea.value;
 
     // Guardar el texto en una cookie con una duración de 1 día
@@ -11,7 +11,7 @@ function guardarTextoEnCookie() {
 function cargarTextoDesdeCookie() {
     var cookie = obtenerCookie("miCookie");
     if (cookie) {
-        var textarea = document.querySelector('textarea');
+        var textarea = document.querySelector('code-input');
         textarea.value = decodeURIComponent(cookie);
     }
 }

@@ -176,7 +176,6 @@ const parser = tokens => {
                 left: expr,
                 right
             };
-            //console.log(expr)
         }
 
         return expr;
@@ -214,7 +213,6 @@ const parser = tokens => {
 
     const assign = () => {
         const name = previus();
-        //console.log(name);
 
         return expression(name);
     };
@@ -223,9 +221,7 @@ const parser = tokens => {
         let instruc = previus();
 
         let expr = expression();
-        console.log("Peek: ", peek());
         consume("NL", "Todo bien?");
-        console.log("POST Peek: ", peek());
 
         return {
             type: "Order",
@@ -237,8 +233,7 @@ const parser = tokens => {
     const declaration = () => {
         if (match("INST")) return order();
         if (match("IDENT")) return assign();
-        console.log(advance());
-        console.log(statements)
+        advance()
         console.error("Systaxis Error")
     }
 
@@ -246,7 +241,6 @@ const parser = tokens => {
         statements.push(declaration());
     }
 
-    //console.log(statements);
 
     return statements;
 };

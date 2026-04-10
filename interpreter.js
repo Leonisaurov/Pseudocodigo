@@ -151,12 +151,10 @@ const interpreter = (program) => {
     }
 
     const assignAct = (stmt) => {
-        //console.log(stmt)
         vars[stmt.name] = solve(stmt.value);
     }
 
     const primaryAct = (stmt) => {
-        //console.log(stmt.primary)
         switch (stmt.primary.type) {
             case "String":
                 return String(stmt.primary.content);
@@ -172,7 +170,6 @@ const interpreter = (program) => {
     }
 
     const primaryGet = (stmt) => {
-        //console.log(stmt.primary)
         switch (stmt.primary.type) {
             case "String":
                 return stmt.primary.content;
@@ -190,30 +187,21 @@ const interpreter = (program) => {
     for (let statement = 0; statement < program.length; statement++) {
         const declar = program[statement];
 
-        console.log("AQUI", program, statement, declar)
         if (declar.type == "pointer") {
             pointer[declar.name] = statement;
         }
     }
 
-    let h = false;
-
     for (statement = 0; statement < program.length; statement++) {
-        if(h) console.log(statement);
         if (!IFE) {
             IFE = true;
             continue;
         }
         const declar = program[statement];
 
-        if(h) console.log(declar);
-
         if (declar.type == "pointer") continue;
 
         const result = execute(declar);
-        if(h)console.log(result);
         if (result == endStatement) return "Exit in the statement " + statement;
     }
-
-    console.log(pointer)
 };
