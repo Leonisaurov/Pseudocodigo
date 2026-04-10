@@ -12,14 +12,24 @@
         <meta property="og:description" content="Crea, ejecuta programas. Facil de entender, y completamente funcional!">
         <meta property="og:image" content="https://pseudocodigo.surge.sh/portada.png">
 
+
+        <!--Code Input Library-->
+        <script src="code-input.min.js"></script>
+        <script src="indent.min.js"></script>
+
+        <link rel="stylesheet" href="code-input.min.css">
+
+        <script src="main.js"></script>
         <!-- Custom Styles -->
         <link rel="stylesheet" href="style.css">
     </head>
 
     <body>
         <!-- HTML -->
+        <noscript>Esta web es un interpreter de un lenguaje de programacion, para su correcto funcionamiento, es necesario habilitar javascript.</noscript>
         <div class="container">
-            <textarea wrap='off' class="textarea" id="code">Calculator:
+            <code-input template='syntax-highlighted'>
+            <textarea data-code-input-fallback>Calculator:
                 Decir "Dame un numero"
                 Pedir n1
                 Numero n1
@@ -41,6 +51,7 @@
                 Pedir confirm
                 SI confirm == "y"
                 IR Calculator</textarea>
+                </code-input>
             <button class="button" id="execute">Execute</button>
         </div>
         <!-- Project -->
@@ -48,6 +59,5 @@
         <script src="parser.js"></script>
         <script src="interpreter.js"></script>
         <script src="reader.js"></script>
-        <script src="main.js"></script>
     </body>
 </html>

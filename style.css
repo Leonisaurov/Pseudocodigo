@@ -3,6 +3,7 @@ body {
     height: 100%;
     margin: 0;
     padding: 0;
+    color-scheme: dark !important;
 }
 
 .container {
@@ -15,12 +16,18 @@ body {
     position: relative;
 }
 
-.textarea {
-    flex-grow: 1;
+code-input {
+    margin: 0;
+    padding: 0;
     width: 100%;
+    flex-grow: 1;
+    caret-color: ghostwhite;
+    background-color: #181a1b;
+    color: white;
 }
 
 .button {
     width: 100%;
     height: 50px;
+    border-color: #736b5e;
 }

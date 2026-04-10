@@ -1,4 +1,4 @@
-const codeText = document.getElementById("code");
+const codeText = document.querySelector("textarea");
 const execute = document.getElementById("execute");
 
 execute.addEventListener("click", () => {

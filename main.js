@@ -1,6 +1,6 @@
 // Función para guardar el contenido del textarea en una cookie
 function guardarTextoEnCookie() {
-    var textarea = document.querySelector('.textarea');
+    var textarea = document.querySelector('textarea');
     var texto = textarea.value;
 
     // Guardar el texto en una cookie con una duración de 1 día
@@ -11,7 +11,7 @@ function guardarTextoEnCookie() {
 function cargarTextoDesdeCookie() {
     var cookie = obtenerCookie("miCookie");
     if (cookie) {
-        var textarea = document.querySelector('.textarea');
+        var textarea = document.querySelector('textarea');
         textarea.value = decodeURIComponent(cookie);
     }
 }
@@ -37,6 +37,57 @@ function obtenerCookie(nombre) {
     }
     return null;
 }
+
+codeInput.registerTemplate("syntax-highlighted",
+    new codeInput.Template(
+        function(result_element) {
+            result_element.innerHTML = result_element.innerHTML.replace(
+                /(Decir|Pedir|Numero|SI|IR|^.*:|"[^"]*"|\w+|=|-|\+|\*|\/)/g,
+                ch => {
+                    if (/^[a-zA-Z]*:$/.test(ch)) {
+                        const ch_ = ch.substring(0, ch.length - 1);
+                        return `<strong style='color: #ff1a1a;'>${ch_}</strong><strong style='color: #988f81;'>:</strong>`
+                    }
+
+                    let color = '#ffdb1a';
+                    if (/^"[^"]*"$/.test(ch)) {
+                        color = '#e2b23a'
+                        // } else if (/ +/.test(ch)) {
+                        //     return `<strong style='color: #33333333'>${ch.replaceAll(' ', '.')}</strong>`
+                    } else {
+                        switch (ch) {
+                            case 'Decir': case 'Pedir': case 'Numero': case 'SI': case 'IR': color = '#337dff'; break;
+                            case '+': case '-': case '/': case '*': case '=': color = '#988f81'; break;
+                            case '\n': return '\n';
+                        }
+                    }
+                    return `<strong style='color: ${color};'>${ch}</strong>`
+                });
+        },
+
+        true, /* Optional - Is the `pre` element styled as well as the `code` element?
+                           * Changing this to false uses the code element as the scrollable one rather
+                           * than the pre element */
+
+        true, /* Optional - This is used for editing code - setting this to true sets the `code`
+                           * element's class to `language-<the code-input's lang attribute>` */
+
+        false /* Optional - Setting this to true passes the `<code-input>` element as a second
+                           * argument to the highlight function to be used for getting data- attribute values
+                           * and using the DOM for the code-input */,
+
+        [
+            // You can add or remove plugins in this list from https://code-input-js.org/plugins.
+            // All plugins used must be imported above.
+            new codeInput.plugins.Indent(
+                true,
+                4,
+                null,
+                true
+            )
+        ]
+    )
+);
 
 window.onload = () => {
     cargarTextoDesdeCookie();
