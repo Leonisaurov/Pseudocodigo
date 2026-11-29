@@ -15,12 +15,14 @@ const interpreter = async (program, io = {}) => {
 
     const output = typeof io.output === "function" ? io.output : value => console.log(value);
     const input = typeof io.input === "function" ? io.input : null;
+    const onStep = typeof io.onStep === "function" ? io.onStep : null;
     const signal = io.signal ?? null;
     const emitOutput = signal ? value => output(value, signal) : output;
     const yieldExecution = typeof io.yieldExecution === "function"
         ? io.yieldExecution
         : signal ? () => new Promise(resolve => setTimeout(resolve, 0)) : null;
-    let statementsUntilYield = 8192;
+    const instructionsPerYield = onStep ? 256 : 8192;
+    let statementsUntilYield = instructionsPerYield;
 
     if (signal !== null && (typeof signal.aborted !== "boolean" ||
         typeof signal.addEventListener !== "function" || typeof signal.removeEventListener !== "function")) {
@@ -348,9 +350,16 @@ const interpreter = async (program, io = {}) => {
         if (executedStatements > maxExecutedStatements) {
             runtimeError("El programa superó el límite de 100000 instrucciones", statement);
         }
+        if (onStep) {
+            const stepResult = onStep(statement, variables, signal);
+            if (stepResult && typeof stepResult.then === "function") {
+                if (signal) await awaitWithAbort(stepResult, statement);
+                else await stepResult;
+            }
+        }
         if (statement.type === "Command" && (statement.name === "Pedir" || statement.name === "Leer")) {
             await readInput(statement);
-            statementsUntilYield = 8192;
+            statementsUntilYield = instructionsPerYield;
             continue;
         }
         const result = executeStatement(statement);
@@ -367,7 +376,7 @@ const interpreter = async (program, io = {}) => {
             } else if (signal) {
                 await awaitWithAbort(new Promise(resolve => setTimeout(resolve, 0)), statement);
             }
-            statementsUntilYield = 8192;
+            statementsUntilYield = instructionsPerYield;
         }
         if (signal && signal.aborted) throw createAbortError(statement);
     }

@@ -86,6 +86,8 @@ const AUTOCOMPLETE_IDENTIFIER_PART = /^[_\p{L}\p{M}\p{N}]$/u;
 let saveTimeout = null;
 let autocompleteController = null;
 let editorInitialized = false;
+let debugCurrentLine = null;
+const debugBreakpointLines = new Set();
 
 const actualizarSimbolosAutocompletado = () => {
     const editor = document.querySelector("code-input");
@@ -154,7 +156,7 @@ const resaltarCodigo = resultElement => {
         resultElement.textContent = source;
         return;
     }
-    resultElement.innerHTML = source.replace(HIGHLIGHT_PATTERN, token => {
+    const highlightTokens = line => line.replace(HIGHLIGHT_PATTERN, token => {
         if (token === "&") return "&amp;";
 
         const first = token.charCodeAt(0);
@@ -168,6 +170,19 @@ const resaltarCodigo = resultElement => {
         }
         return '<strong class="' + tokenClass + '">' + escapeHTML(token) + "</strong>";
     });
+    if (debugCurrentLine === null && debugBreakpointLines.size === 0) {
+        resultElement.innerHTML = highlightTokens(source);
+        return;
+    }
+    resultElement.innerHTML = source.split("\n").map((line, index) => {
+        const classes = [];
+        if (index + 1 === debugCurrentLine) classes.push("debug-current-line");
+        if (debugBreakpointLines.has(index + 1)) classes.push("debug-breakpoint-line");
+        const highlightedLine = highlightTokens(line);
+        return classes.length
+            ? '<span class="' + classes.join(" ") + '">' + (highlightedLine || "&#8203;") + "</span>"
+            : highlightedLine;
+    }).join("\n");
 };
 
 const escapeHTML = value => value.replace(HTML_ESCAPE_PATTERN, character => HTML_ESCAPE_VALUES[character]);

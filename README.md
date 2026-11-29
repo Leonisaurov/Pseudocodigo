@@ -18,6 +18,10 @@ Al escribir dos letras aparecen sugerencias de instrucciones, etiquetas y variab
 
 El control de sol abre un selector compacto con los temas Grafito, Catppuccin Mocha, Catppuccin Latte, Dracula y Nord. La selección se guarda localmente sin afectar al código del editor.
 
+## Consola y depurador
+
+El editor ocupa la ventana completa, con Ejecutar al pie y los accesos a Consola y Depurar junto al selector de tema. Ejecutar abre la consola flotante; puedes ocultarla con × o Esc y volver a abrirla desde el icono de Consola. Depurar inicia el programa pausado en la primera instrucción. Paso ejecuta una instrucción, Continuar reanuda hasta el siguiente punto de interrupción y Pausar detiene en la próxima instrucción. Añade puntos por número de línea para detenerte en lugares concretos e inspecciona las variables mientras avanzas. Detener cancela la ejecución actual.
+
 ## Ejemplos
 
 La carpeta `examples` contiene programas ejecutables para distintos recorridos:
@@ -36,7 +40,7 @@ Las pruebas usan el ejecutor integrado de Node.js y no requieren dependencias ex
 
 ## API JavaScript
 
-El flujo básico es `scanner(código)`, `parser(tokens)` y `await interpreter(programa, opciones)`. `opciones.input(nombre, signal)` puede devolver texto o `null`; `null` cancela la entrada y `""` es una respuesta vacía válida. `output(valor, signal)` y `yieldExecution(signal)` aceptan callbacks síncronos o asíncronos. Un `AbortSignal` opcional en `opciones.signal` permite cancelar la ejecución, incluso mientras espera esos callbacks; la promesa termina con un error llamado `AbortError`. Los errores lanzados o rechazados por los callbacks se propagan. Si el programa pide entrada y no se configuró `input`, el intérprete devuelve un error claro.
+El flujo básico es `scanner(código)`, `parser(tokens)` y `await interpreter(programa, opciones)`. `opciones.input(nombre, signal)` puede devolver texto o `null`; `null` cancela la entrada y `""` es una respuesta vacía válida. `output(valor, signal)` y `yieldExecution(signal)` aceptan callbacks síncronos o asíncronos. El callback opcional `onStep(instrucción, variables, signal)` se ejecuta antes de cada instrucción y puede devolver una promesa para pausar la ejecución. `variables` es el `Map` vivo del estado actual. Un `AbortSignal` opcional en `opciones.signal` permite cancelar la ejecución, incluso mientras espera esos callbacks; la promesa termina con un error llamado `AbortError`. Los errores lanzados o rechazados por los callbacks se propagan. Si el programa pide entrada y no se configuró `input`, el intérprete devuelve un error claro.
 
 ## Sintaxis
 
@@ -49,7 +53,7 @@ Escribe una instrucción por línea. Los nombres distinguen mayúsculas de minú
     Pedir respuesta
     Leer otraRespuesta
 
-Pedir y Leer solicitan texto al usuario. Decir escribe un valor en el panel Salida.
+Pedir y Leer solicitan texto al usuario. Decir escribe un valor en la consola.
 
 ### Conversiones
 

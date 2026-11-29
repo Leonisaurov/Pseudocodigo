@@ -23,7 +23,14 @@
             <section class="editor-panel" aria-labelledby="editor-heading">
                 <header class="editor-header">
                     <h1 id="editor-heading">Intérprete de pseudocódigo</h1>
-                    <details class="appearance-settings">
+                    <div class="editor-tools">
+                        <button class="header-tool" id="open-console" type="button" aria-label="Consola" title="Consola" aria-expanded="false" aria-controls="console">
+                            <svg aria-hidden="true" viewBox="0 0 24 24"><path d="m5 7 5 5-5 5m7 2h7"></path></svg>
+                        </button>
+                        <button class="header-tool" id="debug" type="button" aria-label="Depurar" title="Depurar">
+                            <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M9 4h6l2 3v10l-2 3H9l-2-3V7l2-3Zm-6 5h4m-4 6h4m10-6h4m-4 6h4M9 4 7 2m8 2 2-2M9 20l-2 2m8-2 2 2M7 12h10"></path></svg>
+                        </button>
+                        <details class="appearance-settings">
                         <summary aria-label="Apariencia" title="Apariencia">
                             <svg aria-hidden="true" viewBox="0 0 24 24">
                                 <circle cx="12" cy="12" r="4"></circle>
@@ -40,7 +47,8 @@
                                 <option value="nord">Nord</option>
                             </select>
                         </div>
-                    </details>
+                        </details>
+                    </div>
                 </header>
                 <label class="visually-hidden" for="code">Código del programa</label>
                 <code-input id="code" aria-label="Código del programa" template="syntax-highlighted">
@@ -76,23 +84,54 @@ Calculator:
     FIN
     RE</textarea>
                 </code-input>
-                <button class="button" id="execute" type="button">Ejecutar</button>
+                <footer class="editor-actions" aria-label="Acciones del editor">
+                    <button class="button" id="execute" type="button">Ejecutar</button>
+                </footer>
             </section>
 
-            <section class="console" aria-labelledby="console-heading">
+            <section class="console" id="console" aria-labelledby="console-heading" aria-label="Consola" hidden>
                 <div class="console-header">
-                    <h2 id="console-heading">Salida</h2>
-                    <button class="button button--secondary" id="clear-output" type="button">Limpiar salida</button>
-                </div>
-                <div id="output" class="output" role="log" aria-live="polite" aria-relevant="additions text"></div>
-                <form id="input-form" class="program-input" hidden>
-                    <label id="input-label" for="input-value">Escribe un valor</label>
-                    <div class="input-row">
-                        <input id="input-value" name="value" type="text" autocomplete="off">
-                        <button type="submit">Enviar</button>
-                        <button class="button--secondary" id="cancel-input" type="button">Cancelar</button>
+                    <h2 id="console-heading">Consola</h2>
+                    <div class="console-actions">
+                        <button class="button button--secondary" id="stop-execution" type="button" disabled hidden>Detener</button>
+                        <button class="button button--secondary" id="clear-output" type="button">Limpiar</button>
+                        <button class="button button--secondary console-close" id="close-console" type="button" aria-label="Ocultar consola" title="Ocultar consola">×</button>
                     </div>
-                </form>
+                </div>
+                <div class="console-body">
+                    <div id="output" class="output" role="log" aria-live="polite" aria-relevant="additions text"></div>
+                    <form id="input-form" class="program-input" hidden>
+                        <label id="input-label" for="input-value">Escribe un valor</label>
+                        <div class="input-row">
+                            <input id="input-value" name="value" type="text" autocomplete="off">
+                            <button type="submit">Enviar</button>
+                            <button class="button--secondary" id="cancel-input" type="button">Cancelar</button>
+                        </div>
+                    </form>
+                    <section class="debugger-panel" id="debugger-panel" aria-label="Depurador" hidden>
+                        <div class="debugger-controls" aria-label="Controles de depuración">
+                            <button class="button--secondary" id="debug-continue" type="button">Continuar</button>
+                            <button class="button--secondary" id="debug-step" type="button">Paso</button>
+                            <button class="button--secondary" id="debug-pause" type="button" disabled>Pausar</button>
+                        </div>
+                        <div class="debugger-position" aria-live="polite">
+                            <strong id="debug-status">Listo para depurar</strong>
+                            <code id="debug-source">Pulsa “Paso” o “Continuar”.</code>
+                        </div>
+                        <form class="breakpoint-form" id="breakpoint-form">
+                            <label for="breakpoint-line">Punto de interrupción</label>
+                            <div class="breakpoint-input-row">
+                                <input id="breakpoint-line" type="number" min="1" step="1" inputmode="numeric" placeholder="Línea" required>
+                                <button class="button--secondary" type="submit">Añadir</button>
+                            </div>
+                        </form>
+                        <div class="breakpoint-list" id="breakpoint-list" aria-label="Puntos de interrupción"></div>
+                        <div class="debugger-variables">
+                            <h3>Variables</h3>
+                            <dl id="variable-list"><div class="debugger-empty">Todavía no hay variables.</div></dl>
+                        </div>
+                    </section>
+                </div>
             </section>
         </main>
 

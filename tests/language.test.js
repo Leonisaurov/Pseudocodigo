@@ -385,6 +385,40 @@ test("Pedir suspende la ejecución hasta recibir una respuesta", async () => {
     assert.deepEqual(output, ["recibida"]);
 });
 
+test("onStep observa cada instrucción y su estado previo", async () => {
+    const output = [];
+    const steps = [];
+    const program = parser(scanner("total = 2\ntotal = total + 3\nDecir total\nFIN\n"));
+    await interpreter(program, {
+        output: value => output.push(value),
+        onStep: (statement, variables) => steps.push({
+            line: statement.line,
+            variables: new Map(variables)
+        })
+    });
+
+    assert.deepEqual(steps.map(step => step.line), [1, 2, 3, 4]);
+    assert.equal(steps[0].variables.size, 0);
+    assert.equal(steps[1].variables.get("total"), 2);
+    assert.equal(steps[2].variables.get("total"), 5);
+    assert.deepEqual(output, [5]);
+});
+
+test("AbortSignal cancela una pausa solicitada por onStep", async () => {
+    const controller = new AbortController();
+    let releaseStep;
+    const execution = interpreter(parser(scanner("Decir 1\n")), {
+        signal: controller.signal,
+        onStep: () => new Promise(resolve => {
+            releaseStep = resolve;
+        })
+    });
+
+    assert.equal(typeof releaseStep, "function");
+    controller.abort();
+    await assert.rejects(execution, { name: "AbortError" });
+});
+
 test("espera salidas asíncronas para conservar su orden", async () => {
     const output = [];
     await interpreter(parser(scanner("Decir 1\nDecir 2\n")), {

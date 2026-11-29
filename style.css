@@ -136,8 +136,10 @@
 }
 
 body {
+    height: 100vh;
+    height: 100dvh;
     min-width: 320px;
-    min-height: 100vh;
+    overflow: hidden;
     margin: 0;
     background: var(--page-bg);
 }
@@ -165,21 +167,23 @@ code-input:focus-within {
 }
 
 .container {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) minmax(260px, 0.38fr);
+    display: flex;
+    flex-direction: column;
     gap: 1rem;
-    width: min(100%, 1600px);
+    width: 100%;
     height: 100vh;
-    min-height: 100vh;
+    height: 100dvh;
+    min-height: 0;
     margin: 0 auto;
-    padding: 1rem;
+    padding: 1rem 1rem calc(1rem + env(safe-area-inset-bottom));
 }
 
 .editor-panel {
     display: flex;
+    flex: 1;
     min-width: 0;
     position: relative;
-    height: calc(100vh - 2rem);
+    height: auto;
     min-height: 0;
     flex-direction: column;
     gap: 0.75rem;
@@ -191,6 +195,40 @@ code-input:focus-within {
     align-items: center;
     justify-content: space-between;
     gap: 0.75rem;
+}
+
+.editor-tools {
+    display: flex;
+    flex: 0 0 auto;
+    align-items: center;
+    gap: 0.4rem;
+}
+
+.header-tool {
+    display: grid;
+    width: 2.25rem;
+    height: 2.25rem;
+    min-height: 2.25rem;
+    place-items: center;
+    padding: 0;
+    border-color: var(--border);
+    background: transparent;
+    color: var(--muted);
+}
+
+.header-tool:hover {
+    background: var(--surface-alt);
+    color: var(--text);
+}
+
+.header-tool svg {
+    width: 1.1rem;
+    height: 1.1rem;
+    fill: none;
+    stroke: currentColor;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+    stroke-width: 1.6;
 }
 
 .appearance-settings {
@@ -344,7 +382,7 @@ code-input {
     display: grid;
     width: 100%;
     margin: 0;
-    min-height: 320px;
+    min-height: 0;
     flex: 1;
     overflow: auto;
     border: 1px solid var(--border);
@@ -377,7 +415,8 @@ code-input strong.token--operator {
 
 code-input textarea[data-code-input-fallback] {
     width: 100%;
-    min-height: 320px;
+    height: 100%;
+    min-height: 0;
     border: 0;
     padding: 1rem;
     resize: vertical;
@@ -387,9 +426,15 @@ code-input textarea[data-code-input-fallback] {
 }
 
 .console {
+    position: fixed;
+    z-index: 20;
+    right: 1rem;
+    bottom: 1rem;
     display: flex;
-    min-width: 0;
-    max-height: calc(100vh - 2rem);
+    width: min(42rem, calc(100vw - 2rem));
+    height: min(34rem, 62vh);
+    height: min(34rem, 62dvh);
+    max-height: calc(100dvh - 2rem);
     flex-direction: column;
     overflow: hidden;
     border: 1px solid var(--border);
@@ -397,13 +442,39 @@ code-input textarea[data-code-input-fallback] {
     background: var(--surface);
 }
 
+.console[hidden],
+.debugger-panel[hidden] {
+    display: none;
+}
+
 .console-header {
     display: flex;
+    flex: 0 0 auto;
     align-items: center;
     justify-content: space-between;
     gap: 0.5rem;
     padding: 0.7rem;
     border-bottom: 1px solid var(--border);
+}
+
+.console-actions {
+    display: flex;
+    align-items: center;
+    gap: 0.4rem;
+}
+
+.console-close {
+    width: 2.2rem;
+    padding: 0;
+    font-size: 1.2rem;
+}
+
+.console-body {
+    display: flex;
+    min-height: 0;
+    flex: 1;
+    flex-direction: column;
+    overflow: auto;
 }
 
 .button--secondary {
@@ -419,12 +490,19 @@ code-input textarea[data-code-input-fallback] {
 }
 
 .output {
-    min-height: 8rem;
+    min-height: 5rem;
+    flex: 1 1 auto;
     padding: 0.75rem;
     overflow: auto;
     white-space: pre-wrap;
     overflow-wrap: anywhere;
     font: 0.9rem/1.5 ui-monospace, SFMono-Regular, Consolas, monospace;
+}
+
+.console--debugging .output {
+    min-height: 3rem;
+    max-height: 7rem;
+    flex: 0 1 5rem;
 }
 
 .output-line {
@@ -449,6 +527,136 @@ code-input textarea[data-code-input-fallback] {
     padding: 0.75rem;
     border-top: 1px solid var(--border);
     background: var(--surface-alt);
+}
+
+.debugger-panel {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    flex: 0 0 auto;
+    min-width: 0;
+    gap: 0.7rem;
+    padding: 0.75rem;
+    border-top: 1px solid var(--border);
+}
+
+.debugger-controls {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    min-width: 0;
+    gap: 0.4rem;
+}
+
+.debugger-controls button,
+.breakpoint-input-row button {
+    min-height: 36px;
+    padding: 0.35rem 0.5rem;
+}
+
+.debugger-position {
+    display: grid;
+    min-width: 0;
+    gap: 0.35rem;
+    color: var(--muted);
+    font-size: 0.85rem;
+}
+
+.debugger-position code {
+    overflow: auto;
+    padding: 0.55rem 0.65rem;
+    border-radius: 0.35rem;
+    background: var(--input-bg);
+    color: var(--text);
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+    font: 0.85rem/1.45 ui-monospace, SFMono-Regular, Consolas, monospace;
+}
+
+.breakpoint-form {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    min-width: 0;
+    gap: 0.35rem;
+    color: var(--muted);
+    font-size: 0.82rem;
+}
+
+.breakpoint-input-row {
+    display: flex;
+    min-width: 0;
+    gap: 0.4rem;
+}
+
+.breakpoint-input-row input {
+    min-width: 0;
+    min-height: 36px;
+    flex: 1;
+    padding: 0.35rem 0.55rem;
+    border: 1px solid var(--border-strong);
+    border-radius: 0.35rem;
+    background: var(--input-bg);
+    color: var(--text);
+    font: inherit;
+}
+
+.breakpoint-list {
+    display: flex;
+    min-width: 0;
+    flex-wrap: wrap;
+    gap: 0.35rem;
+}
+
+.breakpoint-chip {
+    min-height: 30px;
+    padding: 0.25rem 0.5rem;
+    border-color: var(--border);
+    background: var(--surface-alt);
+    color: var(--text);
+    font-size: 0.78rem;
+}
+
+.debugger-variables h3 {
+    margin: 0 0 0.35rem;
+    color: var(--muted);
+    font-size: 0.82rem;
+}
+
+.debugger-variables dl {
+    display: grid;
+    min-width: 0;
+    grid-template-columns: minmax(4rem, auto) minmax(0, 1fr);
+    gap: 0.25rem 0.65rem;
+    max-height: 7rem;
+    margin: 0;
+    overflow: auto;
+    font: 0.82rem/1.4 ui-monospace, SFMono-Regular, Consolas, monospace;
+}
+
+.debugger-variables dt {
+    color: var(--accent);
+}
+
+.debugger-variables dd {
+    min-width: 0;
+    margin: 0;
+    overflow-wrap: anywhere;
+}
+
+.debugger-empty {
+    grid-column: 1 / -1;
+    color: var(--muted);
+    font: 0.8rem/1.4 system-ui, sans-serif;
+}
+
+.debug-current-line {
+    border-radius: 2px;
+    background: var(--selection);
+    box-shadow: 0 0 0 1px var(--selection);
+}
+
+.debug-breakpoint-line {
+    text-decoration: underline dotted var(--error);
+    text-decoration-thickness: 2px;
+    text-underline-offset: 3px;
 }
 
 .program-input[hidden] {
@@ -492,51 +700,64 @@ code-input textarea[data-code-input-fallback] {
 }
 
 @media (max-width: 800px) {
-    .container {
-        height: auto;
-        grid-template-columns: minmax(0, 1fr);
-    }
-
-    .editor-panel {
-        height: 65vh;
-        height: 65dvh;
-        min-height: 27rem;
-    }
-
     .console {
-        max-height: 35vh;
-        max-height: 35dvh;
+        right: 1rem;
+        bottom: calc(4.75rem + env(safe-area-inset-bottom));
+        left: 1rem;
+        width: auto;
+        height: min(34rem, 62vh);
+        height: min(34rem, 62dvh);
     }
 }
 
-@media (max-height: 500px) and (min-width: 561px) and (orientation: landscape) {
-    .container {
-        height: 100vh;
-        height: 100dvh;
-        min-height: 100vh;
-        min-height: 100dvh;
-        grid-template-columns: minmax(0, 1fr) minmax(260px, 0.38fr);
-    }
-
-    .editor-panel {
-        height: calc(100vh - 2rem);
-        height: calc(100dvh - 2rem);
-        min-height: 0;
-    }
-
+@media (max-height: 500px) and (orientation: landscape) {
     code-input,
     code-input textarea[data-code-input-fallback] {
         min-height: 0;
     }
-
-    .console {
-        max-height: calc(100vh - 2rem);
-        max-height: calc(100dvh - 2rem);
-    }
 }
 
-@media (max-height: 500px) and (max-width: 600px) and (orientation: landscape) {
+.editor-actions {
+    display: flex;
+    flex: 0 0 auto;
+    align-items: center;
+    justify-content: flex-start;
+    gap: 0.5rem;
+}
+
+.editor-actions #execute {
+    min-width: 8rem;
+}
+
+button:disabled {
+    cursor: not-allowed;
+    opacity: 0.55;
+}
+
+@media (max-width: 520px) {
     h1 {
-        font-size: 0.95rem;
+        font-size: 1rem;
+    }
+
+    .editor-tools {
+        gap: 0.25rem;
+    }
+
+    .editor-actions #execute {
+        width: 100%;
+        flex: 1;
+    }
+
+    .console-header {
+        padding: 0.55rem;
+    }
+
+    .console-actions {
+        gap: 0.25rem;
+    }
+
+    .console-actions .button--secondary {
+        padding-right: 0.5rem;
+        padding-left: 0.5rem;
     }
 }
