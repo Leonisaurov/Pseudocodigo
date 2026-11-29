@@ -10,6 +10,16 @@ Clona el repositorio y sirve la carpeta con cualquier servidor estático. Por ej
 
 Abre http://localhost:8000 en el navegador.
 
+## Ejemplos
+
+La carpeta examples contiene programas ejecutables que muestran entrada y salida, clasificación con condiciones, llamadas a subrutinas y una calculadora con repetición.
+
+## Pruebas
+
+Las pruebas usan el ejecutor integrado de Node.js y no requieren dependencias externas:
+
+    npm test
+
 ## Sintaxis
 
 Escribe una instrucción por línea. Los nombres distinguen mayúsculas de minúsculas. Se permiten letras Unicode y guiones bajos en los nombres de variables y etiquetas. Los comentarios empiezan con dos barras.
@@ -69,4 +79,4 @@ Las etiquetas no pueden declararse dentro de un bloque SI. Las referencias a eti
 
 ## Limitaciones
 
-DOC está reservado y muestra un error porque el proyecto todavía no tiene una página de documentación integrada. La entrada se solicita mediante el cuadro del navegador. La ejecución se detiene con un error tras 100000 instrucciones para evitar bucles infinitos.
+DOC está reservado y muestra un error porque el proyecto todavía no tiene una página de documentación integrada. Pedir y Leer solicitan la entrada en el panel del intérprete. La ejecución se detiene con un error tras 100000 instrucciones para evitar bucles infinitos.

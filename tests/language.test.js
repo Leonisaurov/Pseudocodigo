@@ -1,0 +1,191 @@
+const test = require("node:test");
+const assert = require("node:assert/strict");
+const fs = require("node:fs");
+const path = require("node:path");
+
+const scanner = require("../scanner.js");
+const parser = require("../parser.js");
+const interpreter = require("../interpreter.js");
+
+const example = name => fs.readFileSync(path.join(__dirname, "..", "examples", name), "utf8");
+
+const run = async (source, inputs = []) => {
+    const output = [];
+    let inputIndex = 0;
+    const program = parser(scanner(source));
+    await interpreter(program, {
+        output: value => output.push(value),
+        input: async () => inputs[inputIndex++] ?? null
+    });
+    return output;
+};
+
+test("asignar una variable copia su valor y conserva falso", async () => {
+    assert.deepEqual(
+        await run("original = 42\ncopia = original\nactivo = falso\nDecir copia\nDecir activo\n"),
+        [42, false]
+    );
+});
+
+test("respeta los paréntesis, la precedencia y las potencias asociativas a la derecha", async () => {
+    assert.deepEqual(
+        await run("a = 2 ^ 3 ^ 2\nb = -2 ^ 2\nc = (2 + 3) * 4\nDecir a\nDecir b\nDecir c\n"),
+        [512, -4, 20]
+    );
+});
+
+test("acepta variables con tildes y guion bajo", async () => {
+    assert.deepEqual(
+        await run("número_final = 8\nDecir número_final\n"),
+        [8]
+    );
+});
+
+test("evalúa una cadena con interpolación", async () => {
+    const interpolation = "$" + "{nombre}";
+    const delimiter = String.fromCharCode(96);
+    const source = 'nombre = "Ada"\nDecir ' + delimiter + 'Hola ' + interpolation + '!' + delimiter + '\n';
+    assert.deepEqual(await run(source), ["Hola Ada!"]);
+});
+
+test("permite ramas SINOT y bloques SI anidados", async () => {
+    const source = [
+        "nota = 75",
+        "SI nota >= 60",
+        "    SI nota == 75",
+        '        Decir "Aprobado con 75"',
+        "    SINO",
+        '        Decir "Aprobado"',
+        "    FIN",
+        "SINOT nota >= 50",
+        '    Decir "Recuperación"',
+        "SINO",
+        '    Decir "No aprobado"',
+        "FIN"
+    ].join("\n");
+    assert.deepEqual(await run(source), ["Aprobado con 75"]);
+});
+
+test("Pedir y Booleano convierten una respuesta afirmativa", async () => {
+    const source = [
+        "Pedir continuar",
+        "Booleano continuar",
+        "SI continuar",
+        '    Decir "Continuando"',
+        "SINO",
+        '    Decir "Detenido"',
+        "FIN"
+    ].join("\n");
+    assert.deepEqual(await run(source, ["sí"]), ["Continuando"]);
+});
+
+test("IR y RE regresan a la instrucción siguiente, incluso dentro de un SI", async () => {
+    const source = [
+        "Inicio:",
+        "SI verdadero",
+        "    IR Saludo",
+        '    Decir "continúa dentro del bloque"',
+        "FIN",
+        'Decir "fin"',
+        "FIN",
+        "Saludo:",
+        'Decir "hola"',
+        "RE"
+    ].join("\n");
+    assert.deepEqual(await run(source), ["hola", "continúa dentro del bloque", "fin"]);
+});
+
+test("informa de un carácter no válido con línea y columna", () => {
+    assert.throws(
+        () => scanner("Decir 1\n@\n"),
+        error => error.line === 2 && error.column === 1 && /Carácter no reconocido/.test(error.message)
+    );
+});
+
+test("detecta bloques SI sin cerrar", () => {
+    assert.throws(
+        () => parser(scanner('SI verdadero\n    Decir "falta FIN"\n')),
+        /Falta FIN para cerrar el bloque SI.*línea 1/
+    );
+});
+
+test("señala etiquetas inexistentes y divisiones por cero", async () => {
+    await assert.rejects(run("IR Inexistente\n"), /No existe la etiqueta 'Inexistente'/);
+    await assert.rejects(run("resultado = 4 / 0\n"), /No se puede dividir por cero/);
+});
+
+test("un RE sin llamada pendiente y una entrada cancelada dan errores", async () => {
+    await assert.rejects(run("RE\n"), /RE no tiene una llamada IR pendiente/);
+    await assert.rejects(run("Pedir respuesta\n"), /Se canceló la entrada/);
+});
+
+test("detiene una cadena de llamadas IR excesivamente anidada", async () => {
+    await assert.rejects(run("Inicio:\nIR Inicio\n"), /límite de llamadas IR anidadas/);
+});
+
+test("los ejemplos de saludo, nota, condiciones y subrutinas se pueden ejecutar", async () => {
+    assert.deepEqual(
+        await run(example("saludo.pseudo"), ["Ada"]),
+        ["¿Cómo te llamas?", "Hola, Ada!"]
+    );
+    assert.deepEqual(
+        await run(example("nota.pseudo"), ["55"]),
+        ["Escribe tu nota", "Recuperación"]
+    );
+    assert.deepEqual(
+        await run(example("condiciones.pseudo"), ["40"]),
+        ["Adulto"]
+    );
+    assert.deepEqual(
+        await run(example("subrutinas.pseudo")),
+        ["El subprograma empezó.", "Programa terminado."]
+    );
+});
+
+test("el ejemplo de calculadora resuelve una operación y vuelve de la subrutina", async () => {
+    const output = await run(example("calculadora.pseudo"), ["2", "3", "+", "n"]);
+    assert.deepEqual(output, [
+        "Dame un número",
+        "Dame otro número",
+        "Elige +, -, x o /",
+        "Resultado: 5",
+        "¿Quieres repetir? (y/n)",
+        "Adiós"
+    ]);
+});
+
+test("valida tipos en condiciones, lógica y conversiones numéricas", async () => {
+    await assert.rejects(run('SI "falso"\n    Decir "no"\nFIN\n'), /debe producir un booleano/);
+    await assert.rejects(run("Pedir cantidad\nNumero cantidad\n", [""]), /valor numérico/);
+    await assert.rejects(run('Decir "texto" y verdadero\n'), /debe producir un booleano/);
+});
+
+test("reporta cadenas sin cerrar y errores de expresión", () => {
+    assert.throws(() => scanner('Decir "sin cerrar'), /Cadena sin cerrar.*línea 1/);
+    assert.throws(
+        () => parser(scanner("Decir 1 +\n")),
+        /Se esperaba un número, texto, booleano, variable o paréntesis/
+    );
+});
+
+test("FIN termina el programa sin ejecutar las líneas siguientes", async () => {
+    assert.deepEqual(await run('Decir "antes"\nFIN\nDecir "después"\n'), ["antes"]);
+});
+
+test("Pedir suspende la ejecución hasta recibir una respuesta", async () => {
+    let provideInput;
+    const output = [];
+    const program = parser(scanner("Pedir respuesta\nDecir respuesta\n"));
+    const execution = interpreter(program, {
+        output: value => output.push(value),
+        input: () => new Promise(resolve => {
+            provideInput = resolve;
+        })
+    });
+
+    await new Promise(resolve => setImmediate(resolve));
+    assert.deepEqual(output, []);
+    provideInput("recibida");
+    await execution;
+    assert.deepEqual(output, ["recibida"]);
+});

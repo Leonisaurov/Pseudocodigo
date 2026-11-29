@@ -1,0 +1,10 @@
+Decir "Escribe tu nota"
+Pedir nota
+Numero nota
+SI nota >= 60
+    Decir "Aprobado"
+SINOT nota >= 50
+    Decir "Recuperación"
+SINO
+    Decir "Reprobado"
+FIN

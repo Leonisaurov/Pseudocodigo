@@ -1,0 +1,31 @@
+Inicio:
+    IR Calculadora
+    Decir "Adiós"
+    FIN
+
+Calculadora:
+    Decir "Dame un número"
+    Pedir n1
+    Numero n1
+    Decir "Dame otro número"
+    Pedir n2
+    Numero n2
+    Decir "Elige +, -, x o /"
+    Pedir oper
+    SI oper == "+"
+        Decir "Resultado: " + (n1 + n2)
+    SINOT oper == "-"
+        Decir "Resultado: " + (n1 - n2)
+    SINOT oper == "x"
+        Decir "Resultado: " + (n1 * n2)
+    SINOT oper == "/"
+        Decir "Resultado: " + (n1 / n2)
+    SINO
+        Decir "Operación no reconocida."
+    FIN
+    Decir "¿Quieres repetir? (y/n)"
+    Pedir repetir
+    SI repetir == "y"
+        IR Calculadora
+    FIN
+    RE

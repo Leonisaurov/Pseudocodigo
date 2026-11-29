@@ -65,6 +65,14 @@ Calculator:
                     <button class="button button--secondary" id="clear-output" type="button">Limpiar salida</button>
                 </div>
                 <div id="output" class="output" role="log" aria-live="polite" aria-relevant="additions text"></div>
+                <form id="input-form" class="program-input" hidden>
+                    <label id="input-label" for="input-value">Escribe un valor</label>
+                    <div class="input-row">
+                        <input id="input-value" name="value" type="text" autocomplete="off">
+                        <button type="submit">Enviar</button>
+                        <button class="button--secondary" id="cancel-input" type="button">Cancelar</button>
+                    </div>
+                </form>
             </section>
         </main>
 

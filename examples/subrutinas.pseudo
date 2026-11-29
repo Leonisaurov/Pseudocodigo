@@ -1,0 +1,8 @@
+Inicio:
+    IR Saludo
+    Decir "Programa terminado."
+    FIN
+
+Saludo:
+    Decir "El subprograma empezó."
+    RE

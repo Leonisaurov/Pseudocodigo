@@ -260,3 +260,5 @@ const parser = tokens => {
     }
     return statements;
 };
+
+if (typeof module !== "undefined" && module.exports) module.exports = parser;

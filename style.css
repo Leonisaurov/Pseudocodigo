@@ -43,6 +43,7 @@ code-input:focus-within {
     grid-template-columns: minmax(0, 1fr) minmax(260px, 0.38fr);
     gap: 1rem;
     width: min(100%, 1600px);
+    height: 100vh;
     min-height: 100vh;
     margin: 0 auto;
     padding: 1rem;
@@ -51,7 +52,8 @@ code-input:focus-within {
 .editor-panel {
     display: flex;
     min-width: 0;
-    min-height: calc(100vh - 2rem);
+    height: calc(100vh - 2rem);
+    min-height: 0;
     flex-direction: column;
     gap: 0.75rem;
 }
@@ -142,6 +144,45 @@ code-input textarea[data-code-input-fallback] {
     color: #ff8c8c;
 }
 
+.program-input {
+    display: flex;
+    flex-direction: column;
+    gap: 0.55rem;
+    padding: 0.75rem;
+    border-top: 1px solid #343a40;
+    background: #202428;
+}
+
+.program-input[hidden] {
+    display: none;
+}
+
+.program-input label {
+    font-size: 0.9rem;
+    font-weight: 600;
+}
+
+.input-row {
+    display: flex;
+    gap: 0.5rem;
+}
+
+.input-row input {
+    min-width: 0;
+    flex: 1;
+    padding: 0.55rem 0.7rem;
+    border: 1px solid #5b6470;
+    border-radius: 0.35rem;
+    background: #111315;
+    color: #f1f3f4;
+    font: inherit;
+}
+
+.input-row input:focus-visible {
+    outline: 3px solid #8db8ff;
+    outline-offset: 2px;
+}
+
 .visually-hidden {
     position: absolute;
     width: 1px;
@@ -154,11 +195,13 @@ code-input textarea[data-code-input-fallback] {
 
 @media (max-width: 800px) {
     .container {
+        height: auto;
         grid-template-columns: minmax(0, 1fr);
     }
 
     .editor-panel {
-        min-height: 65vh;
+        height: 65vh;
+        min-height: 0;
     }
 
     .console {

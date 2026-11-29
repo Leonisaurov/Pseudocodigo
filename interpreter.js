@@ -1,4 +1,4 @@
-const interpreter = (program, io = {}) => {
+const interpreter = async (program, io = {}) => {
     const variables = new Map();
     const labels = new Map();
     const returnStack = [];
@@ -7,9 +7,7 @@ const interpreter = (program, io = {}) => {
     const maxExecutedStatements = 100000;
 
     const output = typeof io.output === "function" ? io.output : value => console.log(value);
-    const input = typeof io.input === "function"
-        ? io.input
-        : name => typeof window !== "undefined" ? window.prompt("Introduce un valor para " + name + ":") : null;
+    const input = typeof io.input === "function" ? io.input : async () => null;
 
     const runtimeError = (message, statement) => {
         const line = statement && statement.line ? statement.line : 1;
@@ -46,14 +44,14 @@ const interpreter = (program, io = {}) => {
         labels.set(statement.name, index);
     }
 
-    const evaluate = expression => {
+    const evaluate = async expression => {
         switch (expression.type) {
             case "Literal":
                 return expression.value;
             case "Variable":
                 return readVariable(expression.name, expression);
             case "Unary": {
-                const operand = evaluate(expression.operand);
+                const operand = await evaluate(expression.operand);
                 switch (expression.op) {
                     case "Resta":
                         return -toNumber(operand, expression);
@@ -70,19 +68,19 @@ const interpreter = (program, io = {}) => {
                 break;
             }
             case "Logic": {
-                const left = requireBoolean(evaluate(expression.left), expression.left);
+                const left = requireBoolean(await evaluate(expression.left), expression.left);
                 if (expression.op === "Y") {
-                    return left && requireBoolean(evaluate(expression.right), expression.right);
+                    return left && requireBoolean(await evaluate(expression.right), expression.right);
                 }
                 if (expression.op === "O") {
-                    return left || requireBoolean(evaluate(expression.right), expression.right);
+                    return left || requireBoolean(await evaluate(expression.right), expression.right);
                 }
                 runtimeError("Operador lógico desconocido", expression);
                 break;
             }
             case "Binary": {
-                const left = evaluate(expression.left);
-                const right = evaluate(expression.right);
+                const left = await evaluate(expression.left);
+                const right = await evaluate(expression.right);
                 switch (expression.op) {
                     case "Suma":
                         return left + right;
@@ -134,14 +132,14 @@ const interpreter = (program, io = {}) => {
         runtimeError("Booleano solo acepta verdadero/falso, sí/no o 1/0", statement);
     };
 
-    const executeCommand = statement => {
+    const executeCommand = async statement => {
         switch (statement.name) {
             case "Decir":
-                output(evaluate(statement.expression));
+                await output(await evaluate(statement.expression));
                 return null;
             case "Pedir":
             case "Leer": {
-                const value = input(statement.target);
+                const value = await input(statement.target);
                 if (value === null) runtimeError("Se canceló la entrada para '" + statement.target + "'", statement);
                 variables.set(statement.target, value);
                 return null;
@@ -180,18 +178,18 @@ const interpreter = (program, io = {}) => {
         }
     };
 
-    const executeStatement = statement => {
+    const executeStatement = async statement => {
         switch (statement.type) {
             case "Label":
                 return null;
             case "Assign":
-                variables.set(statement.name, evaluate(statement.value));
+                variables.set(statement.name, await evaluate(statement.value));
                 return null;
             case "Command":
                 return executeCommand(statement);
             case "If": {
                 for (const branch of statement.branches) {
-                    if (requireBoolean(evaluate(branch.condition), branch.condition)) {
+                    if (requireBoolean(await evaluate(branch.condition), branch.condition)) {
                         if (branch.body.length > 0) executionStack.push({ statements: branch.body, index: 0 });
                         return null;
                     }
@@ -218,7 +216,9 @@ const interpreter = (program, io = {}) => {
         if (executedStatements > maxExecutedStatements) {
             runtimeError("El programa superó el límite de 100000 instrucciones", statement);
         }
-        const signal = executeStatement(statement);
+        const signal = await executeStatement(statement);
         if (signal === "stop") return;
     }
 };
+
+if (typeof module !== "undefined" && module.exports) module.exports = interpreter;

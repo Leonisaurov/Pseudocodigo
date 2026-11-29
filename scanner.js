@@ -265,3 +265,5 @@ const scanner = (code, options = {}) => {
     }
     return tokens;
 };
+
+if (typeof module !== "undefined" && module.exports) module.exports = scanner;

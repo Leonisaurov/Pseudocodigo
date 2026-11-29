@@ -1,0 +1,11 @@
+Pedir edad
+Numero edad
+SI edad >= 18
+    SI edad >= 65
+        Decir "Adulto mayor"
+    SINO
+        Decir "Adulto"
+    FIN
+SINO
+    Decir "Menor de edad"
+FIN
