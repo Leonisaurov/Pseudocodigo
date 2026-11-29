@@ -47,6 +47,99 @@ const interpreter = async (program, io = {}) => {
         labels.set(statement.name, index);
     }
 
+    const applyBinary = (operator, left, right, expression) => {
+        switch (operator) {
+            case "Suma":
+                return left + right;
+            case "Resta":
+                return toNumber(left, expression) - toNumber(right, expression);
+            case "Multi":
+                return toNumber(left, expression) * toNumber(right, expression);
+            case "Divi": {
+                const divisor = toNumber(right, expression);
+                if (divisor === 0) runtimeError("No se puede dividir por cero", expression);
+                return toNumber(left, expression) / divisor;
+            }
+            case "Modul": {
+                const divisor = toNumber(right, expression);
+                if (divisor === 0) runtimeError("No se puede calcular el módulo entre cero", expression);
+                return toNumber(left, expression) % divisor;
+            }
+            case "Pow": {
+                const result = Math.pow(toNumber(left, expression), toNumber(right, expression));
+                if (!Number.isFinite(result)) runtimeError("La potencia no produce un número válido", expression);
+                return result;
+            }
+            case "IIGUAL":
+                return left === right;
+            case "BIGUAL":
+                return left !== right;
+            case "Mayor":
+                return left > right;
+            case "MayorI":
+                return left >= right;
+            case "Menor":
+                return left < right;
+            case "MenorI":
+                return left <= right;
+            default:
+                runtimeError("Operador desconocido", expression);
+        }
+    };
+
+    const evaluateBinaryChain = expression => {
+        if (expression.left.type !== "Binary") {
+            return applyBinary(expression.op, evaluate(expression.left), evaluate(expression.right), expression);
+        }
+
+        const chain = [];
+        let first = expression;
+        while (first.type === "Binary") {
+            chain.push(first);
+            first = first.left;
+        }
+
+        let value = evaluate(first);
+        for (let index = chain.length - 1; index >= 0; index--) {
+            const operation = chain[index];
+            value = applyBinary(operation.op, value, evaluate(operation.right), operation);
+        }
+        return value;
+    };
+
+    const evaluateLogicChain = expression => {
+        if (expression.left.type !== "Logic") {
+            const left = requireBoolean(evaluate(expression.left), expression.left);
+            if (expression.op === "Y") {
+                return left && requireBoolean(evaluate(expression.right), expression.right);
+            }
+            if (expression.op === "O") {
+                return left || requireBoolean(evaluate(expression.right), expression.right);
+            }
+            runtimeError("Operador lógico desconocido", expression);
+        }
+
+        const chain = [];
+        let first = expression;
+        while (first.type === "Logic") {
+            chain.push(first);
+            first = first.left;
+        }
+
+        let value = requireBoolean(evaluate(first), first);
+        for (let index = chain.length - 1; index >= 0; index--) {
+            const operation = chain[index];
+            if (operation.op === "Y") {
+                if (value) value = requireBoolean(evaluate(operation.right), operation.right);
+            } else if (operation.op === "O") {
+                if (!value) value = requireBoolean(evaluate(operation.right), operation.right);
+            } else {
+                runtimeError("Operador lógico desconocido", operation);
+            }
+        }
+        return value;
+    };
+
     const evaluate = expression => {
         switch (expression.type) {
             case "Literal":
@@ -70,59 +163,10 @@ const interpreter = async (program, io = {}) => {
                 }
                 break;
             }
-            case "Logic": {
-                const left = requireBoolean(evaluate(expression.left), expression.left);
-                if (expression.op === "Y") {
-                    return left && requireBoolean(evaluate(expression.right), expression.right);
-                }
-                if (expression.op === "O") {
-                    return left || requireBoolean(evaluate(expression.right), expression.right);
-                }
-                runtimeError("Operador lógico desconocido", expression);
-                break;
-            }
-            case "Binary": {
-                const left = evaluate(expression.left);
-                const right = evaluate(expression.right);
-                switch (expression.op) {
-                    case "Suma":
-                        return left + right;
-                    case "Resta":
-                        return toNumber(left, expression) - toNumber(right, expression);
-                    case "Multi":
-                        return toNumber(left, expression) * toNumber(right, expression);
-                    case "Divi": {
-                        const divisor = toNumber(right, expression);
-                        if (divisor === 0) runtimeError("No se puede dividir por cero", expression);
-                        return toNumber(left, expression) / divisor;
-                    }
-                    case "Modul": {
-                        const divisor = toNumber(right, expression);
-                        if (divisor === 0) runtimeError("No se puede calcular el módulo entre cero", expression);
-                        return toNumber(left, expression) % divisor;
-                    }
-                    case "Pow": {
-                        const result = Math.pow(toNumber(left, expression), toNumber(right, expression));
-                        if (!Number.isFinite(result)) runtimeError("La potencia no produce un número válido", expression);
-                        return result;
-                    }
-                    case "IIGUAL":
-                        return left === right;
-                    case "BIGUAL":
-                        return left !== right;
-                    case "Mayor":
-                        return left > right;
-                    case "MayorI":
-                        return left >= right;
-                    case "Menor":
-                        return left < right;
-                    case "MenorI":
-                        return left <= right;
-                    default:
-                        runtimeError("Operador desconocido", expression);
-                }
-                break;
-            }
+            case "Logic":
+                return evaluateLogicChain(expression);
+            case "Binary":
+                return evaluateBinaryChain(expression);
             default:
                 runtimeError("Expresión desconocida", expression);
         }

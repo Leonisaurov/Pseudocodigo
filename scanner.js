@@ -1,4 +1,5 @@
 const SCANNER_BACKTICK = String.fromCharCode(96);
+const MAX_INTERPOLATION_NESTING_DEPTH = 128;
 const SCANNER_INSTRUCTIONS = new Set([
     "Leer", "Decir", "Pedir", "Numero", "Texto", "Booleano",
     "IR", "RE", "SI", "SINO", "SINOT", "FIN", "DOC"
@@ -38,11 +39,13 @@ const SCANNER_ESCAPES = {
 };
 
 const scanner = (code, options = {}) => {
+    options = options || {};
     const source = String(code ?? "");
     const tokens = [];
     let current = 0;
     let line = options.line || 1;
     let column = options.column || 1;
+    const interpolationDepth = options.interpolationDepth || 0;
     const suppressNewlines = options.suppressNewlines === true;
 
     const isAtEnd = () => current >= source.length;
@@ -59,9 +62,13 @@ const scanner = (code, options = {}) => {
     const advance = () => {
         if (isAtEnd()) return "\0";
         const character = charAt(current);
+        const start = current;
         current += character.length;
-        if (character === "\n") {
+        if (character === "\r") {
             line++;
+            column = 1;
+        } else if (character === "\n") {
+            if (source.charCodeAt(start - 1) !== 13) line++;
             column = 1;
         } else {
             column++;
@@ -117,7 +124,7 @@ const scanner = (code, options = {}) => {
             }
 
             if (character === "/" && next === "/") {
-                while (index < source.length && source[index] !== "\n") index++;
+                while (index < source.length && source[index] !== "\n" && source[index] !== "\r") index++;
                 continue;
             }
             if (character === "\"" || character === "'" || character === SCANNER_BACKTICK) {
@@ -151,7 +158,8 @@ const scanner = (code, options = {}) => {
                 line: expressionLine,
                 column: expressionColumn,
                 suppressFinalNewline: true,
-                suppressNewlines: true
+                suppressNewlines: true,
+                interpolationDepth: interpolationDepth + 1
             });
             if (expressionTokens.length === 0) {
                 fail("La interpolación no puede estar vacía", expressionLine, expressionColumn);
@@ -181,6 +189,10 @@ const scanner = (code, options = {}) => {
                 advance();
                 const expressionLine = line;
                 const expressionColumn = column;
+                if (interpolationDepth >= MAX_INTERPOLATION_NESTING_DEPTH) {
+                    fail("La interpolación supera el límite de anidamiento de " + MAX_INTERPOLATION_NESTING_DEPTH,
+                        expressionLine, expressionColumn);
+                }
                 const expressionEnd = findInterpolationEnd(current);
                 if (expressionEnd < 0) {
                     fail("Falta cerrar la interpolación", expressionLine, expressionColumn);
@@ -244,11 +256,11 @@ const scanner = (code, options = {}) => {
         const startColumn = column;
         const character = peek();
 
-        if (character === " " || character === "\t" || character === "\r") {
+        if (character === " " || character === "\t") {
             advance();
             continue;
         }
-        if (character === "\n") {
+        if (character === "\n" || character === "\r") {
             advance();
             if (!suppressNewlines && tokens.length > 0 && tokens[tokens.length - 1].type !== "NL") {
                 addToken("NL", null, startLine, startColumn);
@@ -258,7 +270,7 @@ const scanner = (code, options = {}) => {
         if (character === "/" && peekNext() === "/") {
             advance();
             advance();
-            while (!isAtEnd() && peek() !== "\n") advance();
+            while (!isAtEnd() && peek() !== "\n" && peek() !== "\r") advance();
             continue;
         }
         if (isDigit(character)) {

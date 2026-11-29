@@ -1,8 +1,11 @@
 const IF_BRANCH_STOP_INSTRUCTIONS = new Set(["SINOT", "SINO", "FIN"]);
 const ELSE_STOP_INSTRUCTIONS = new Set(["FIN"]);
+const MAX_PARSE_NESTING_DEPTH = 128;
 
 const parser = tokens => {
     let current = 0;
+    let expressionDepth = 0;
+    let blockDepth = 0;
     const statements = [];
 
     const isAtEnd = () => current >= tokens.length;
@@ -30,6 +33,18 @@ const parser = tokens => {
         error.line = token.line;
         error.column = token.column;
         throw error;
+    };
+
+    const withExpressionNesting = parse => {
+        if (expressionDepth >= MAX_PARSE_NESTING_DEPTH) {
+            fail("La expresión supera el límite de anidamiento de " + MAX_PARSE_NESTING_DEPTH);
+        }
+        expressionDepth++;
+        try {
+            return parse();
+        } finally {
+            expressionDepth--;
+        }
     };
 
     const consume = (type, message) => {
@@ -69,7 +84,7 @@ const parser = tokens => {
         if (match("LParen")) {
             const open = previous();
             skipNewlines();
-            const expression = parseOr();
+            const expression = withExpressionNesting(parseOr);
             skipNewlines();
             consume("RParen", "Falta cerrar el paréntesis");
             return expression || fail("La expresión entre paréntesis está vacía", open);
@@ -81,14 +96,14 @@ const parser = tokens => {
         const left = parsePrimary();
         if (!match("Pow")) return left;
         const operator = previous();
-        const right = parseUnary();
+        const right = withExpressionNesting(parseUnary);
         return { type: "Binary", op: operator.type, left, right, line: operator.line, column: operator.column };
     };
 
     const parseUnary = () => {
         if (match("Resta", "Bang", "Sqrt")) {
             const operator = previous();
-            const operand = parseUnary();
+            const operand = withExpressionNesting(parseUnary);
             return { type: "Unary", op: operator.type, operand, line: operator.line, column: operator.column };
         }
         return parsePower();
@@ -157,13 +172,21 @@ const parser = tokens => {
     const parseExpression = () => parseOr();
 
     const parseBlock = stopInstructions => {
-        const body = [];
-        skipNewlines();
-        while (!isAtEnd() && !(check("INST") && stopInstructions.has(peek().content))) {
-            body.push(parseStatement(true));
-            skipNewlines();
+        if (blockDepth >= MAX_PARSE_NESTING_DEPTH) {
+            fail("Los bloques SI superan el límite de anidamiento de " + MAX_PARSE_NESTING_DEPTH);
         }
-        return body;
+        blockDepth++;
+        try {
+            const body = [];
+            skipNewlines();
+            while (!isAtEnd() && !(check("INST") && stopInstructions.has(peek().content))) {
+                body.push(parseStatement(true));
+                skipNewlines();
+            }
+            return body;
+        } finally {
+            blockDepth--;
+        }
     };
 
     const parseIf = start => {

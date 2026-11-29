@@ -34,11 +34,33 @@ test("respeta los paréntesis, la precedencia y las potencias asociativas a la d
     );
 });
 
+test("conserva la asociación izquierda en operaciones mixtas", async () => {
+    const source = [
+        "resultado = 20 - 5 * 3 + 4",
+        "division = 20 / 5 / 2",
+        'texto = "x" + 1 + 2',
+        "Decir resultado",
+        "Decir division",
+        "Decir texto"
+    ].join("\n");
+    assert.deepEqual(await run(source), [9, 2, "x12"]);
+});
+
 test("acepta variables con tildes y guion bajo", async () => {
     assert.deepEqual(
         await run("número_final = 8\nDecir número_final\n"),
         [8]
     );
+});
+
+test("reconoce finales de línea LF, CRLF y CR", async () => {
+    for (const newline of ["\n", "\r\n", "\r"]) {
+        assert.deepEqual(await run(["a = 1", "b = 2", "Decir a + b"].join(newline)), [3]);
+    }
+
+    const delimiter = String.fromCharCode(96);
+    const template = "Decir " + delimiter + "suma ${1 // comentario\r+ 2}" + delimiter;
+    assert.deepEqual(await run(template), ["suma 3"]);
 });
 
 test("evalúa una cadena con interpolación", async () => {
@@ -52,6 +74,17 @@ test("permite expresiones con saltos de línea en interpolaciones", async () => 
     const delimiter = String.fromCharCode(96);
     const source = "Decir " + delimiter + "suma " + "${1 +\n2}" + delimiter + "\n";
     assert.deepEqual(await run(source), ["suma 3"]);
+});
+
+test("permite interpolaciones anidadas y limita su profundidad", async () => {
+    const delimiter = String.fromCharCode(96);
+    const inner = delimiter + "interior ${nombre}" + delimiter;
+    const outer = delimiter + "exterior ${" + inner + "}" + delimiter;
+    assert.deepEqual(await run('nombre = "Ada"\nDecir ' + outer + "\n"), ["exterior interior Ada"]);
+
+    let nested = "1";
+    for (let index = 0; index < 130; index++) nested = delimiter + "valor ${" + nested + "}" + delimiter;
+    assert.throws(() => scanner("Decir " + nested), /interpolación supera el límite de anidamiento/);
 });
 
 test("permite ramas SINOT y bloques SI anidados", async () => {
@@ -174,6 +207,14 @@ test("reporta cadenas sin cerrar y errores de expresión", () => {
     );
 });
 
+test("rechaza bloques y expresiones demasiado anidados sin desbordar la pila", () => {
+    const nestedBlocks = "SI verdadero\n".repeat(130) + "Decir verdadero\n" + "FIN\n".repeat(130);
+    assert.throws(() => parser(scanner(nestedBlocks)), /Los bloques SI superan el límite de anidamiento/);
+
+    const nestedExpression = "Decir " + "(".repeat(130) + "1" + ")".repeat(130);
+    assert.throws(() => parser(scanner(nestedExpression)), /La expresión supera el límite de anidamiento/);
+});
+
 test("FIN termina el programa sin ejecutar las líneas siguientes", async () => {
     assert.deepEqual(await run('Decir "antes"\nFIN\nDecir "después"\n'), ["antes"]);
 });
@@ -216,4 +257,12 @@ test("cede el control en programas largos cuando se solicita", async () => {
         yieldExecution: async () => { yields++; }
     });
     assert.equal(yields, 1);
+});
+
+test("evalúa cadenas largas de operadores sin desbordar la pila", async () => {
+    const sum = "Decir " + Array(30000).fill("1").join(" + ") + "\n";
+    assert.deepEqual(await run(sum), [30000]);
+
+    const shortCircuit = "Decir falso y " + Array(30000).fill("inexistente").join(" y ") + " o verdadero\n";
+    assert.deepEqual(await run(shortCircuit), [true]);
 });
