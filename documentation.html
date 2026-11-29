@@ -1,106 +1,277 @@
 <!doctype html>
-<html lang="es">
+<html lang="es" data-theme="graphite">
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <meta name="description" content="Guía del lenguaje de pseudocódigo: instrucciones, expresiones, ejemplos y depurador.">
+    <meta name="description" content="Guía del pseudocódigo en español: sintaxis, diagnóstico, depurador, proyectos y API.">
     <title>Documentación · Pseudocódigo</title>
+    <link rel="stylesheet" href="style.css">
     <style>
-        :root { color-scheme: dark; font: 16px/1.65 system-ui, sans-serif; background: #111315; color: #f1f3f4; }
+        :root {
+            font: 16px/1.65 system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+            background: var(--page-bg);
+            color: var(--text);
+            scroll-behavior: smooth;
+            scroll-padding-top: 1rem;
+        }
         * { box-sizing: border-box; }
-        body { max-width: 58rem; min-width: 0; height: auto; min-height: 100vh; margin: 0 auto; padding: 1.5rem clamp(1rem, 4vw, 2.5rem) 4rem; overflow: auto; }
-        a { color: #8db8ff; }
-        header { display: flex; align-items: center; justify-content: space-between; gap: 1rem; margin-bottom: 2rem; }
-        h1, h2, h3 { line-height: 1.25; }
-        h1 { margin: 0; font-size: clamp(1.7rem, 5vw, 2.4rem); }
-        h2 { margin-top: 2.5rem; padding-bottom: .4rem; border-bottom: 1px solid #343a40; }
-        h3 { margin-top: 1.5rem; }
+        body {
+            width: 100%;
+            max-width: 68rem;
+            min-width: 0;
+            height: auto;
+            min-height: 100vh;
+            min-height: 100dvh;
+            margin: 0 auto;
+            padding: 1.25rem clamp(1rem, 4vw, 2.75rem) 4rem;
+            overflow-x: hidden;
+            overflow-y: auto;
+            background: var(--page-bg);
+            color: var(--text);
+        }
+        main { width: 100%; min-width: 0; }
+        .docs-header {
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            justify-content: space-between;
+            gap: 0.75rem 1rem;
+            margin-bottom: 1.5rem;
+            padding-bottom: 1rem;
+            border-bottom: 1px solid var(--border);
+        }
+        .docs-header a { flex: 0 0 auto; }
+        h1, h2, h3 { line-height: 1.25; overflow-wrap: anywhere; }
+        h1 { margin: 0; font-size: clamp(1.65rem, 5vw, 2.35rem); }
+        h2 { margin: 2.25rem 0 0.75rem; padding-bottom: 0.4rem; border-bottom: 1px solid var(--border); font-size: clamp(1.2rem, 4vw, 1.55rem); }
+        h3 { margin: 1.4rem 0 0.4rem; font-size: 1.05rem; }
+        p, ul, ol { max-width: 72ch; }
+        p { margin: 0.65rem 0; }
+        a { color: var(--accent); text-underline-offset: 0.2em; }
+        a:hover { color: var(--accent-hover); }
         code, pre { font-family: ui-monospace, SFMono-Regular, Consolas, monospace; }
-        code { padding: .1rem .3rem; border-radius: .25rem; background: #202428; }
-        pre { overflow: auto; padding: 1rem; border: 1px solid #343a40; border-radius: .45rem; background: #181a1b; line-height: 1.55; }
-        table { width: 100%; border-collapse: collapse; }
-        th, td { padding: .55rem; border-bottom: 1px solid #343a40; text-align: left; vertical-align: top; }
-        th { color: #b5bec9; }
-        .note { padding: .8rem 1rem; border-left: 3px solid #8db8ff; background: #181a1b; }
-        @media (prefers-color-scheme: light) {
-            :root { color-scheme: light; background: #eff1f5; color: #4c4f69; }
-            a { color: #1e66f5; }
-            h2, th, td { border-color: #bcc0cc; }
-            th { color: #6c6f85; }
-            code, pre, .note { background: #e6e9ef; }
-            pre { border-color: #bcc0cc; }
+        code { overflow-wrap: anywhere; }
+        :not(pre) > code { padding: 0.08rem 0.3rem; border-radius: 0.25rem; background: var(--surface-alt); }
+        pre {
+            max-width: 100%;
+            margin: 0.8rem 0;
+            padding: clamp(0.75rem, 2vw, 1rem);
+            overflow: auto;
+            overscroll-behavior-inline: contain;
+            border: 1px solid var(--border);
+            border-radius: 0.45rem;
+            background: var(--surface);
+            line-height: 1.55;
+            tab-size: 4;
+        }
+        pre code { overflow-wrap: normal; }
+        table {
+            display: block;
+            width: 100%;
+            max-width: 100%;
+            margin: 0.75rem 0;
+            overflow: auto;
+            border-collapse: collapse;
+            overscroll-behavior-inline: contain;
+        }
+        th, td { min-width: 7rem; padding: 0.55rem 0.7rem; border-bottom: 1px solid var(--border); text-align: left; vertical-align: top; }
+        th { color: var(--muted); }
+        td:first-child { white-space: nowrap; }
+        .docs-note {
+            max-width: none;
+            margin: 1rem 0;
+            padding: 0.75rem 0.9rem;
+            border-left: 3px solid var(--accent);
+            background: var(--surface);
+        }
+        .docs-toc {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 0.45rem 1rem;
+            margin: 1.25rem 0 1.75rem;
+            padding: 0;
+            list-style: none;
+            font-size: 0.9rem;
+        }
+        .docs-toc li { min-width: 0; }
+        .docs-toc a { overflow-wrap: anywhere; }
+        .docs-kbd {
+            display: inline-block;
+            padding: 0.05rem 0.35rem;
+            border: 1px solid var(--border-strong);
+            border-radius: 0.25rem;
+            background: var(--surface-alt);
+            font: 0.82em/1.5 ui-monospace, SFMono-Regular, Consolas, monospace;
+        }
+        @media (max-width: 520px) {
+            body { padding-top: 1rem; }
+            .docs-header { align-items: flex-start; }
+            th, td { min-width: 6rem; padding: 0.45rem; }
+        }
+        @media (prefers-reduced-motion: reduce) {
+            :root { scroll-behavior: auto; }
         }
     </style>
 </head>
 <body>
-    <header>
-        <h1>Documentación</h1>
-        <a href="index.html">Volver al editor</a>
-    </header>
+    <main>
+        <header class="docs-header">
+            <h1>Documentación</h1>
+            <a href="index.html">Volver al editor</a>
+        </header>
 
-    <p>Una guía breve para escribir, ejecutar y depurar programas en pseudocódigo.</p>
+        <p>Guía para escribir, revisar, depurar y guardar programas en el intérprete de pseudocódigo.</p>
+        <nav aria-label="Secciones de la documentación">
+            <ul class="docs-toc">
+                <li><a href="#primer-programa">Primer programa</a></li>
+                <li><a href="#instrucciones">Instrucciones</a></li>
+                <li><a href="#expresiones">Expresiones</a></li>
+                <li><a href="#diagnostico">Diagnóstico</a></li>
+                <li><a href="#depurador">Depurador</a></li>
+                <li><a href="#proyectos">Proyectos</a></li>
+                <li><a href="#api">API</a></li>
+            </ul>
+        </nav>
 
-    <h2>Primer programa</h2>
-    <pre>Inicio:
+        <section id="primer-programa">
+            <h2>Primer programa</h2>
+            <pre><code>Inicio:
     Decir "Hola, mundo"
-    FIN</pre>
-    <p>Las instrucciones se ejecutan en orden. Una etiqueta termina en dos puntos y sirve como destino de una llamada. <code>FIN</code> cierra un bloque o termina el programa.</p>
+    FIN</code></pre>
+            <p>Una instrucción ocupa una línea. Las etiquetas terminan en dos puntos. <code>IR Inicio</code> salta a esa etiqueta y <code>RE</code> regresa a la instrucción posterior a la llamada.</p>
+            <p><code>FIN</code> cierra el bloque <code>SI</code> más cercano. Si aparece fuera de un bloque, termina el programa.</p>
+        </section>
 
-    <h2>Instrucciones</h2>
-    <table>
-        <thead><tr><th>Instrucción</th><th>Uso</th></tr></thead>
-        <tbody>
-            <tr><td><code>Decir expresión</code></td><td>Muestra un valor en la consola.</td></tr>
-            <tr><td><code>Pedir nombre</code></td><td>Solicita texto a la persona que ejecuta el programa.</td></tr>
-            <tr><td><code>Leer nombre</code></td><td>Alias de <code>Pedir</code>.</td></tr>
-            <tr><td><code>Numero nombre</code></td><td>Convierte una variable a número. Un valor inválido produce un error.</td></tr>
-            <tr><td><code>Texto nombre</code></td><td>Convierte una variable a texto.</td></tr>
-            <tr><td><code>Booleano nombre</code></td><td>Convierte a booleano; acepta verdadero/falso, sí/no y 1/0.</td></tr>
-            <tr><td><code>SI condición … FIN</code></td><td>Ejecuta un bloque si la condición es verdadera. Usa <code>SINOT</code> para alternativas y <code>SINO</code> para el caso restante.</td></tr>
-            <tr><td><code>IR etiqueta</code> / <code>RE</code></td><td>Llama una subrutina y regresa a la instrucción siguiente.</td></tr>
-            <tr><td><code>DOC</code></td><td>Abre esta documentación y pausa el programa hasta que la cierres.</td></tr>
-        </tbody>
-    </table>
+        <section id="instrucciones">
+            <h2>Instrucciones</h2>
+            <table>
+                <thead><tr><th>Instrucción</th><th>Uso</th><th>Ejemplo</th></tr></thead>
+                <tbody>
+                    <tr><td><code>Decir expresión</code></td><td>Muestra un valor en la consola.</td><td><code>Decir "Hola"</code></td></tr>
+                    <tr><td><code>Pedir nombre</code></td><td>Solicita texto. La variable recibe una cadena.</td><td><code>Pedir edad</code></td></tr>
+                    <tr><td><code>Leer nombre</code></td><td>Alias de <code>Pedir</code>.</td><td><code>Leer respuesta</code></td></tr>
+                    <tr><td><code>Numero nombre</code></td><td>Convierte una variable existente a número.</td><td><code>Numero edad</code></td></tr>
+                    <tr><td><code>Texto nombre</code></td><td>Convierte una variable existente a texto.</td><td><code>Texto edad</code></td></tr>
+                    <tr><td><code>Booleano nombre</code></td><td>Convierte a verdadero/falso. Acepta sí/no y 1/0.</td><td><code>Booleano activo</code></td></tr>
+                    <tr><td><code>SI condición</code></td><td>Abre un bloque condicional. Usa <code>SINOT</code> y <code>SINO</code> antes de cerrarlo.</td><td><code>SI edad &gt;= 18</code></td></tr>
+                    <tr><td><code>IR etiqueta</code></td><td>Llama una subrutina declarada en el nivel principal.</td><td><code>IR Saludo</code></td></tr>
+                    <tr><td><code>RE</code></td><td>Vuelve de una llamada <code>IR</code> pendiente.</td><td><code>RE</code></td></tr>
+                    <tr><td><code>DOC</code></td><td>Abre esta guía y pausa hasta cerrarla.</td><td><code>DOC</code></td></tr>
+                </tbody>
+            </table>
 
-    <h2>Variables y expresiones</h2>
-    <pre>nombre = "Ada"
-Pedir edad
+            <h3>Entrada y conversiones</h3>
+            <pre><code>Pedir edad
 Numero edad
-SI edad >= 18
-    Decir `Hola, ${nombre}. Eres mayor de edad.`
+SI edad &gt;= 18
+    Decir "Eres mayor de edad"
 SINO
-    Decir "Todavía eres menor de edad."
-FIN</pre>
-    <p>Los nombres distinguen mayúsculas de minúsculas. Se permiten letras Unicode y guiones bajos. Las cadenas admiten comillas simples o dobles, escapes y acentos graves con interpolaciones <code>${expresión}</code>.</p>
-    <ul>
-        <li>Aritmética: <code>+</code>, <code>-</code>, <code>*</code>, <code>/</code>, <code>%</code>, <code>^</code> y <code>√</code>.</li>
-        <li>Comparación: <code>==</code>, <code>!=</code>, <code>&lt;</code>, <code>&lt;=</code>, <code>&gt;</code> y <code>&gt;=</code>.</li>
-        <li>Lógica: <code>y</code>, <code>o</code> y negación con <code>!</code>.</li>
-    </ul>
-    <p>Las condiciones deben producir un booleano. Los errores incluyen la línea y la columna; pulsa el mensaje para volver al código señalado.</p>
+    Decir "Eres menor de edad"
+FIN</code></pre>
+            <p>La entrada se recibe como texto. Convierte con <code>Numero</code> antes de usarla en operaciones aritméticas. Un texto que no representa un número válido genera un error al ejecutar.</p>
 
-    <h2>Depurador</h2>
-    <ul>
-        <li>Abre <strong>Depurar</strong> para pausar antes de la primera instrucción.</li>
-        <li>Pulsa <strong>Paso</strong> para ejecutar una instrucción y volver a pausar.</li>
-        <li><strong>Continuar</strong> avanza hasta el siguiente punto de interrupción o el final.</li>
-        <li><strong>Pausar</strong> se detiene en la próxima instrucción; <strong>Detener</strong> cancela la ejecución.</li>
-        <li>Pulsa el margen izquierdo del editor para alternar un punto de interrupción. También puedes escribir su número de línea en la consola.</li>
-        <li>La consola muestra las variables disponibles cuando el programa está pausado.</li>
-    </ul>
+            <h3>Subrutinas</h3>
+            <pre><code>Inicio:
+    IR Saludo
+    FIN
 
-    <h2>Ejemplos incluidos</h2>
-    <p>Abre el icono de proyectos del editor para cargar saludos, condiciones, subrutinas, calculadora, FizzBuzz, presupuestos y conversiones de temperatura. También puedes importar o exportar archivos <code>.pseudo</code>.</p>
+Saludo:
+    Decir "Hola"
+    RE</code></pre>
+            <p>Las etiquetas se declaran fuera de los bloques condicionales. Cada <code>IR</code> guarda el punto de retorno correspondiente; <code>RE</code> regresa a la instrucción siguiente a esa llamada.</p>
 
-    <h2>API</h2>
-    <pre>const programa = parser(scanner(codigo));
+            <h3>Comentarios y nombres</h3>
+            <p>Los comentarios empiezan con <code>//</code> y terminan al final de la línea. Los nombres distinguen mayúsculas de minúsculas; admiten letras Unicode, números después del primer carácter y guiones bajos.</p>
+            <pre><code>total_final = 25 // se conserva el valor
+Decir total_final</code></pre>
+        </section>
+
+        <section id="expresiones">
+            <h2>Expresiones</h2>
+            <table>
+                <thead><tr><th>Grupo</th><th>Operadores</th></tr></thead>
+                <tbody>
+                    <tr><td>Aritmética</td><td><code>+</code>, <code>-</code>, <code>*</code>, <code>/</code>, <code>%</code>, <code>^</code>, raíz cuadrada con <code>√</code></td></tr>
+                    <tr><td>Comparación</td><td><code>==</code>, <code>!=</code>, <code>&lt;</code>, <code>&lt;=</code>, <code>&gt;</code>, <code>&gt;=</code></td></tr>
+                    <tr><td>Lógica</td><td><code>y</code>, <code>o</code>, negación con <code>!</code></td></tr>
+                </tbody>
+            </table>
+            <p>Se admiten paréntesis. La potencia se evalúa de derecha a izquierda. La multiplicación y división tienen prioridad sobre suma y resta; las comparaciones se evalúan antes de <code>y</code> y <code>o</code>. Las condiciones deben producir un booleano.</p>
+
+            <h3>Cadenas e interpolación</h3>
+            <p>Las cadenas pueden usar comillas simples o dobles. Los acentos graves permiten interpolar expresiones con <code>${expresión}</code>. Los escapes disponibles son <code>\\</code>, <code>\"</code>, <code>\'</code>, <code>\n</code>, <code>\r</code> y <code>\t</code>.</p>
+            <pre><code>nombre = "Ada"
+Decir `Hola, ${nombre}. El resultado es ${2 + 3}.`</code></pre>
+        </section>
+
+        <section id="diagnostico">
+            <h2>Diagnóstico antes de ejecutar</h2>
+            <p>Mientras escribes, el editor revisa la sintaxis y señala posibles referencias a variables o etiquetas ausentes, divisiones constantes por cero y condiciones constantes que no son booleanas. Pulsa <strong>Revisar</strong> para abrir la lista. Cada hallazgo muestra línea y columna; al pulsarlo, el editor enfoca esa ubicación.</p>
+            <ul>
+                <li>Los errores de sintaxis y las etiquetas repetidas detienen el inicio del programa.</li>
+                <li>Las variables que no se asignan ni se leen y las etiquetas inexistentes aparecen como avisos. Se puede ejecutar para comprobar si la rama que las contiene llega a ocurrir.</li>
+                <li>Los fallos que dependen de valores de entrada, como dividir entre cero, aparecen al ejecutar y también se pueden pulsar para volver al código.</li>
+            </ul>
+            <p>El análisis continuo se pausa en fuentes mayores de 100000 caracteres para mantener el editor fluido. Al ejecutar se realiza una comprobación completa. El resaltado detallado del código se desactiva por encima de 50000 caracteres.</p>
+            <p>El autocompletado aparece después de dos letras. Usa las flechas para elegir, <span class="docs-kbd">Tab</span> para insertar y <span class="docs-kbd">Esc</span> para cerrar. <span class="docs-kbd">Ctrl</span> + <span class="docs-kbd">Espacio</span> abre sugerencias del contexto actual.</p>
+        </section>
+
+        <section id="depurador">
+            <h2>Depurador</h2>
+            <ol>
+                <li>Pulsa <strong>Depurar</strong> para pausar antes de la primera instrucción.</li>
+                <li><strong>Paso</strong> ejecuta una instrucción; <strong>Continuar</strong> avanza hasta un breakpoint o el final.</li>
+                <li><strong>Paso atrás</strong> restaura variables y vuelve a la instrucción anterior. También retira de la consola las salidas del tramo que se repite.</li>
+                <li>Pulsa el margen izquierdo del editor para alternar breakpoints, o escribe un número de línea en la consola.</li>
+                <li><strong>Pausar</strong> se detiene en la próxima instrucción. <strong>Detener</strong> cancela la ejecución.</li>
+            </ol>
+            <p>El depurador guarda hasta 128 pasos recientes para limitar memoria. Al retroceder sobre una solicitud <code>Pedir</code>, el programa vuelve a solicitar el dato. Las entradas ya escritas no se guardan como parte del historial.</p>
+            <p>El panel muestra la instrucción actual y las variables mientras el programa está pausado. Puedes pulsar cualquier error para volver a la línea señalada.</p>
+        </section>
+
+        <section id="proyectos">
+            <h2>Proyectos y ejemplos</h2>
+            <p>Abre el icono de carpeta para crear, cambiar, renombrar y eliminar proyectos. Los cambios se guardan automáticamente en el navegador. Los proyectos locales no se comparten entre navegadores o dispositivos.</p>
+            <p>Exporta un proyecto como <code>.pseudo</code> o importa un archivo de ese tipo. La opción de respaldo reúne todos los proyectos en un archivo JSON que se puede importar para añadirlos a otro navegador.</p>
+            <p>Los ejemplos incluidos cubren saludos, condiciones, subrutinas, calculadora, FizzBuzz, presupuesto y conversiones de temperatura.</p>
+        </section>
+
+        <section id="api">
+            <h2>API JavaScript</h2>
+            <pre><code>const programa = parser(scanner(codigo));
 await interpreter(programa, {
-    input: nombre =&gt; pedirTexto(nombre),
-    output: valor =&gt; mostrar(valor),
-    documentation: () =&gt; mostrarDocumentacion()
-});</pre>
-    <p><code>onStep(instrucción, variables, signal)</code> permite integrar un depurador. Puede devolver una promesa para pausar antes de ejecutar la instrucción. <code>signal</code> es un <code>AbortSignal</code> opcional para cancelar la ejecución.</p>
+    input: (nombre, signal) =&gt; pedirTexto(nombre, signal),
+    output: (valor, signal) =&gt; mostrar(valor, signal),
+    documentation: () =&gt; abrirAyuda(),
+    onStep: (instruccion, variables, signal, contexto) =&gt; pausar(contexto),
+    historyLimit: 128,
+    onRewind: ({ statement, stepIndex }) =&gt; restaurarInterfaz(statement, stepIndex)
+});</code></pre>
+            <ul>
+                <li><code>scanner(código)</code> crea los tokens; <code>parser(tokens)</code> devuelve el programa; <code>await interpreter(programa, opciones)</code> lo ejecuta.</li>
+                <li><code>input(nombre, signal)</code> devuelve texto o <code>null</code>. La cadena vacía es una respuesta válida.</li>
+                <li><code>output(valor, signal)</code> muestra la salida. Los callbacks pueden ser síncronos o asíncronos.</li>
+                <li><code>documentation(instrucción, signal)</code> conecta <code>DOC</code> con una vista de ayuda.</li>
+                <li><code>onStep(instrucción, variables, signal, contexto)</code> se ejecuta antes de cada instrucción. Con <code>historyLimit</code> activo, <code>contexto</code> incluye <code>canStepBack</code> y <code>stepIndex</code>. Devuelve una promesa para pausar; para retroceder, resuelve con <code>{ action: "back" }</code>.</li>
+                <li><code>historyLimit</code> activa un historial acotado de estado y puede tener un máximo de 1000 pasos. Sin esta opción, el intérprete no toma snapshots.</li>
+                <li><code>onRewind({ statement, stepIndex })</code> permite al host deshacer efectos visibles asociados con la instrucción que se va a repetir.</li>
+                <li><code>signal</code> puede ser un <code>AbortSignal</code>. Al cancelarse, la ejecución termina con un error llamado <code>AbortError</code>.</li>
+            </ul>
+            <p>Si el programa usa <code>DOC</code> sin un callback <code>documentation</code>, el intérprete devuelve un error claro. Si usa entrada sin configurar <code>input</code>, también informa el error.</p>
+        </section>
 
-    <p class="note">La ejecución limita los programas a 100000 instrucciones. El resaltado detallado se desactiva para fuentes de más de 50000 caracteres.</p>
+        <p class="docs-note">La ejecución limita los programas a 100000 instrucciones. Las operaciones que no producen un número finito y el anidamiento superior a 128 niveles generan un error para evitar resultados inválidos y desbordamientos de pila. La consola conserva las últimas 10000 líneas.</p>
+    </main>
+    <script>
+        try {
+            const allowed = new Set(["graphite", "catppuccin-mocha", "catppuccin-latte", "dracula", "nord"]);
+            const requested = new URLSearchParams(location.search).get("theme");
+            const saved = localStorage.getItem("pseudocodigo.theme.v1");
+            const theme = allowed.has(requested) ? requested : saved;
+            if (allowed.has(theme)) document.documentElement.dataset.theme = theme;
+        } catch (error) {
+            // La guía conserva el tema predeterminado si el navegador bloquea el almacenamiento.
+        }
+    </script>
 </body>
 </html>

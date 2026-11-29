@@ -7,15 +7,22 @@ const interpreter = async (program, io = {}) => {
 
     const variables = new Map();
     const labels = new Map();
-    const returnStack = [];
+    let returnStack = [];
     let executionStack = [{ statements: program, index: 0 }];
     const stopProgram = Symbol("stop");
     let executedStatements = 0;
     const maxExecutedStatements = 100000;
+    const onStep = typeof io.onStep === "function" ? io.onStep : null;
+    const requestedHistoryLimit = Number.isInteger(io.historyLimit) && io.historyLimit > 0 ? io.historyLimit : 0;
+    const historyLimit = onStep ? Math.min(requestedHistoryLimit, 1000) : 0;
+    const stepHistory = historyLimit ? new Array(historyLimit) : null;
+    let historyHead = 0;
+    let historyCount = 0;
+    let currentStepSnapshot = null;
 
     const output = typeof io.output === "function" ? io.output : value => console.log(value);
     const input = typeof io.input === "function" ? io.input : null;
-    const onStep = typeof io.onStep === "function" ? io.onStep : null;
+    const onRewind = typeof io.onRewind === "function" ? io.onRewind : null;
     const documentation = typeof io.documentation === "function" ? io.documentation : null;
     const signal = io.signal ?? null;
     const emitOutput = signal ? value => output(value, signal) : output;
@@ -74,6 +81,53 @@ const interpreter = async (program, io = {}) => {
             });
             if (signal.aborted) onAbort();
         });
+    };
+
+    const saveStepState = () => {
+        if (!historyLimit) return;
+        const snapshot = {
+            variableChanges: new Map(),
+            executionStack,
+            returnStack,
+            executedStatements,
+            statementsUntilYield
+        };
+        currentStepSnapshot = snapshot;
+        if (historyCount < historyLimit) {
+            stepHistory[(historyHead + historyCount) % historyLimit] = snapshot;
+            historyCount++;
+        } else {
+            stepHistory[historyHead] = snapshot;
+            historyHead = (historyHead + 1) % historyLimit;
+        }
+    };
+    const takeLastStepState = () => {
+        if (historyCount === 0) return null;
+        const index = (historyHead + historyCount - 1) % historyLimit;
+        const snapshot = stepHistory[index];
+        stepHistory[index] = undefined;
+        historyCount--;
+        return snapshot;
+    };
+    const restoreStepState = snapshot => {
+        for (const [name, previous] of snapshot.variableChanges) {
+            if (previous.hadValue) variables.set(name, previous.value);
+            else variables.delete(name);
+        }
+        executionStack = snapshot.executionStack;
+        returnStack = snapshot.returnStack;
+        executedStatements = snapshot.executedStatements;
+        statementsUntilYield = snapshot.statementsUntilYield;
+        currentStepSnapshot = null;
+    };
+    const writeVariable = (name, value) => {
+        if (currentStepSnapshot && !currentStepSnapshot.variableChanges.has(name)) {
+            currentStepSnapshot.variableChanges.set(name, {
+                hadValue: variables.has(name),
+                value: variables.get(name)
+            });
+        }
+        variables.set(name, value);
     };
 
     const readVariable = (name, statement) => {
@@ -266,25 +320,31 @@ const interpreter = async (program, io = {}) => {
             }
             case "Numero": {
                 const value = toNumber(readVariable(statement.target, statement), statement);
-                variables.set(statement.target, value);
+                writeVariable(statement.target, value);
                 return;
             }
             case "Texto":
-                variables.set(statement.target, String(readVariable(statement.target, statement)));
+                writeVariable(statement.target, String(readVariable(statement.target, statement)));
                 return;
             case "Booleano":
-                variables.set(statement.target, toBoolean(readVariable(statement.target, statement), statement));
+                writeVariable(statement.target, toBoolean(readVariable(statement.target, statement), statement));
                 return;
             case "IR": {
                 if (!labels.has(statement.target)) runtimeError("No existe la etiqueta '" + statement.target + "'", statement);
                 if (returnStack.length >= 1000) runtimeError("Se alcanzó el límite de llamadas IR anidadas", statement);
-                returnStack.push(executionStack);
+                if (historyLimit) returnStack = [...returnStack, executionStack];
+                else returnStack.push(executionStack);
                 executionStack = [{ statements: program, index: labels.get(statement.target) + 1 }];
                 return;
             }
             case "RE":
                 if (returnStack.length === 0) runtimeError("RE no tiene una llamada IR pendiente", statement);
-                executionStack = returnStack.pop();
+                if (historyLimit) {
+                    executionStack = returnStack[returnStack.length - 1];
+                    returnStack = returnStack.slice(0, -1);
+                } else {
+                    executionStack = returnStack.pop();
+                }
                 return;
             case "FIN":
                 return stopProgram;
@@ -301,19 +361,25 @@ const interpreter = async (program, io = {}) => {
             case "Label":
                 return;
             case "Assign":
-                variables.set(statement.name, evaluate(statement.value));
+                writeVariable(statement.name, evaluate(statement.value));
                 return;
             case "Command":
                 return executeCommand(statement);
             case "If": {
                 for (const branch of statement.branches) {
                     if (requireBoolean(evaluate(branch.condition), branch.condition)) {
-                        if (branch.body.length > 0) executionStack.push({ statements: branch.body, index: 0 });
+                        if (branch.body.length > 0) {
+                            const frame = { statements: branch.body, index: 0 };
+                            if (historyLimit) executionStack = [...executionStack, frame];
+                            else executionStack.push(frame);
+                        }
                         return;
                     }
                 }
                 if (statement.elseBody && statement.elseBody.length > 0) {
-                    executionStack.push({ statements: statement.elseBody, index: 0 });
+                    const frame = { statements: statement.elseBody, index: 0 };
+                    if (historyLimit) executionStack = [...executionStack, frame];
+                    else executionStack.push(frame);
                 }
                 return;
             }
@@ -333,7 +399,7 @@ const interpreter = async (program, io = {}) => {
         if (typeof value !== "string") {
             runtimeError("La entrada debe devolver texto o null", statement);
         }
-        variables.set(statement.target, value);
+        writeVariable(statement.target, value);
     };
 
     if (signal && signal.aborted) throw createAbortError();
@@ -342,20 +408,46 @@ const interpreter = async (program, io = {}) => {
         if (signal && signal.aborted) throw createAbortError();
         const frame = executionStack[executionStack.length - 1];
         if (frame.index >= frame.statements.length) {
-            executionStack.pop();
+            if (historyLimit) executionStack = executionStack.slice(0, -1);
+            else executionStack.pop();
             continue;
         }
 
-        const statement = frame.statements[frame.index++];
+        if (historyLimit) saveStepState();
+        const statement = frame.statements[frame.index];
+        if (historyLimit) {
+            const nextStack = executionStack.slice();
+            nextStack[nextStack.length - 1] = { statements: frame.statements, index: frame.index + 1 };
+            executionStack = nextStack;
+        } else {
+            frame.index++;
+        }
         executedStatements++;
         if (executedStatements > maxExecutedStatements) {
             runtimeError("El programa superó el límite de 100000 instrucciones", statement);
         }
         if (onStep) {
-            const stepResult = onStep(statement, variables, signal);
+            let stepResult = historyLimit
+                ? onStep(statement, variables, signal, {
+                    canStepBack: historyCount > 1,
+                    stepIndex: executedStatements
+                })
+                : onStep(statement, variables, signal);
             if (stepResult && typeof stepResult.then === "function") {
-                if (signal) await awaitWithAbort(stepResult, statement);
-                else await stepResult;
+                stepResult = signal ? await awaitWithAbort(stepResult, statement) : await stepResult;
+            }
+            if (historyLimit && stepResult && stepResult.action === "back" && historyCount > 1) {
+                takeLastStepState();
+                const previousState = takeLastStepState();
+                restoreStepState(previousState);
+                statementsUntilYield = instructionsPerYield;
+                const nextFrame = executionStack[executionStack.length - 1];
+                const nextStatement = nextFrame && nextFrame.statements[nextFrame.index];
+                if (onRewind) onRewind({
+                    statement: nextStatement || null,
+                    stepIndex: executedStatements + 1
+                });
+                continue;
             }
         }
         if (statement.type === "Command" && (statement.name === "Pedir" || statement.name === "Leer")) {

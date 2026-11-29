@@ -6,6 +6,7 @@ const path = require("node:path");
 const scanner = require("../scanner.js");
 const parser = require("../parser.js");
 const interpreter = require("../interpreter.js");
+const analyzeProgram = require("../diagnostics.js");
 
 const example = name => fs.readFileSync(path.join(__dirname, "..", "examples", name), "utf8");
 
@@ -456,6 +457,108 @@ test("DOC sin adaptador produce un error claro", async () => {
         interpreter(parser(scanner("DOC\n"))),
         /No se configuró una acción para abrir la documentación/
     );
+});
+
+test("el historial del depurador revierte estado, pila y contador de paso", async () => {
+    const steps = [];
+    const rewinds = [];
+    let requestedBack = false;
+    const result = await interpreter(parser(scanner("total = 1\ntotal = total + 1\nDecir total\nFIN")), {
+        output: () => {},
+        historyLimit: 16,
+        onStep: (statement, variables, signal, context) => {
+            steps.push({ line: statement.line, total: variables.get("total"), stepIndex: context.stepIndex });
+            if (statement.line === 3 && !requestedBack) {
+                requestedBack = true;
+                return { action: "back" };
+            }
+        },
+        onRewind: context => rewinds.push({ line: context.statement.line, stepIndex: context.stepIndex })
+    });
+
+    assert.equal(result, undefined);
+    assert.deepEqual(rewinds, [{ line: 2, stepIndex: 2 }]);
+    assert.deepEqual(steps.map(step => step.line), [1, 2, 3, 2, 3, 4]);
+    assert.equal(steps[3].total, 1);
+    assert.equal(steps[3].stepIndex, 2);
+});
+
+test("el paso atrás recupera la pila de llamadas IR/RE", async () => {
+    const source = [
+        "Inicio:",
+        "    total = 1",
+        "    IR Subrutina",
+        "    Decir total",
+        "    FIN",
+        "Subrutina:",
+        "    total = total + 1",
+        "    RE"
+    ].join("\n");
+    const output = [];
+    const rewinds = [];
+    let rewound = false;
+    await interpreter(parser(scanner(source)), {
+        output: value => output.push(value),
+        historyLimit: 16,
+        onStep: statement => {
+            if (statement.name === "RE" && !rewound) {
+                rewound = true;
+                return { action: "back" };
+            }
+        },
+        onRewind: context => rewinds.push(context.statement.line)
+    });
+
+    assert.deepEqual(rewinds, [7]);
+    assert.deepEqual(output, [2]);
+});
+
+test("el diagnóstico separa errores de sintaxis, etiquetas repetidas y posibles referencias ausentes", () => {
+    const syntax = analyzeProgram("Decir 1 +\n");
+    assert.equal(syntax.program, null);
+    assert.equal(syntax.diagnostics[0].severity, "error");
+    assert.equal(syntax.diagnostics[0].line, 1);
+
+    const duplicate = analyzeProgram("Inicio:\nInicio:\nFIN");
+    assert.ok(duplicate.diagnostics.some(item => item.code === "duplicate-label" && item.severity === "error"));
+
+    const warnings = analyzeProgram("IR Falta\nDecir desconocida\n");
+    assert.equal(warnings.program.length, 2);
+    assert.deepEqual(warnings.diagnostics.map(item => item.code), ["unknown-label", "unknown-variable"]);
+    assert.ok(warnings.diagnostics.every(item => item.severity === "warning"));
+});
+
+test("el diagnóstico encuentra variables interpoladas y limita el análisis automático de fuentes grandes", () => {
+    const delimiter = String.fromCharCode(96);
+    const template = analyzeProgram("Decir " + delimiter + "${ausente}" + delimiter);
+    assert.equal(template.diagnostics[0].code, "unknown-variable");
+
+    const oversized = analyzeProgram("x = 1\n".repeat(16667));
+    assert.equal(oversized.skipped, true);
+    assert.equal(oversized.diagnostics[0].code, "analysis-skipped");
+    assert.ok(analyzeProgram("x = 1\n".repeat(16667), { force: true }).program);
+});
+
+test("el diagnóstico detecta divisores constantes en cero y condiciones numéricas", () => {
+    const result = analyzeProgram([
+        "Decir 12 / (3 - 3)",
+        "Decir √(-4)",
+        "SI 4",
+        "    Decir 1",
+        "FIN"
+    ].join("\n"));
+    assert.ok(result.diagnostics.some(item => item.code === "constant-zero-divisor" && item.line === 1));
+    assert.ok(result.diagnostics.some(item => item.code === "negative-square-root" && item.line === 2));
+    assert.ok(result.diagnostics.some(item => item.code === "non-boolean-condition" && item.line === 3));
+});
+
+test("los ejemplos incluidos no reciben avisos de referencias ausentes", () => {
+    const files = fs.readdirSync(path.join(__dirname, "..", "examples"))
+        .filter(file => file.endsWith(".pseudo"));
+    for (const file of files) {
+        const result = analyzeProgram(example(file));
+        assert.deepEqual(result.diagnostics, [], file + " debe estar limpio en el diagnóstico");
+    }
 });
 
 test("cede el control en programas largos cuando se solicita", async () => {

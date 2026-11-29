@@ -88,6 +88,7 @@ Calculator:
     RE</textarea>
                 </code-input>
                 <footer class="editor-actions" aria-label="Acciones del editor">
+                    <button class="button--secondary diagnostics-trigger" id="open-diagnostics" type="button" aria-controls="diagnostics-panel" aria-expanded="false" hidden>Revisar</button>
                     <button class="button" id="execute" type="button">Ejecutar</button>
                 </footer>
             </section>
@@ -102,6 +103,13 @@ Calculator:
                     </div>
                 </div>
                 <div class="console-body">
+                    <section class="diagnostics-panel" id="diagnostics-panel" aria-label="Diagnóstico" hidden>
+                        <header class="diagnostics-header">
+                            <h3 id="diagnostics-heading">Diagnóstico</h3>
+                            <button class="button--secondary diagnostics-close" id="close-diagnostics" type="button" aria-label="Ocultar diagnóstico">×</button>
+                        </header>
+                        <div class="diagnostics-list" id="diagnostics-list" aria-labelledby="diagnostics-heading" aria-live="polite"></div>
+                    </section>
                     <div id="output" class="output" role="log" aria-live="polite" aria-relevant="additions text"></div>
                     <form id="input-form" class="program-input" hidden>
                         <label id="input-label" for="input-value">Escribe un valor</label>
@@ -114,6 +122,7 @@ Calculator:
                     <section class="debugger-panel" id="debugger-panel" aria-label="Depurador" hidden>
                         <div class="debugger-controls" aria-label="Controles de depuración">
                             <button class="button--secondary" id="debug-continue" type="button">Continuar</button>
+                            <button class="button--secondary" id="debug-back" type="button" disabled>Paso atrás</button>
                             <button class="button--secondary" id="debug-step" type="button">Paso</button>
                             <button class="button--secondary" id="debug-pause" type="button" disabled>Pausar</button>
                         </div>
@@ -163,8 +172,11 @@ Calculator:
             <div class="project-file-actions">
                 <button class="button--secondary" id="export-project" type="button">Exportar .pseudo</button>
                 <button class="button--secondary" id="import-project" type="button">Importar archivo</button>
+                <button class="button--secondary" id="export-all-projects" type="button">Respaldar todo</button>
+                <button class="button--secondary" id="import-project-backup" type="button">Restaurar respaldo</button>
                 <button class="button--secondary" id="delete-project" type="button">Eliminar</button>
                 <input id="import-project-file" type="file" accept=".pseudo,.txt,text/plain" hidden>
+                <input id="import-project-backup-file" type="file" accept=".json,application/json" hidden>
             </div>
             <section class="example-picker" aria-labelledby="examples-heading">
                 <h3 id="examples-heading">Ejemplos</h3>
@@ -184,11 +196,12 @@ Calculator:
                     <button class="button--secondary dialog-close" id="close-documentation" type="button" aria-label="Cerrar documentación">×</button>
                 </div>
             </header>
-            <iframe src="documentation.html" title="Documentación del pseudolenguaje"></iframe>
+            <iframe id="documentation-frame" src="about:blank" data-src="documentation.html" loading="lazy" title="Documentación del pseudolenguaje"></iframe>
         </dialog>
 
         <script src="scanner.js"></script>
         <script src="parser.js"></script>
+        <script src="diagnostics.js"></script>
         <script src="interpreter.js"></script>
         <script src="reader.js"></script>
         <script src="projects.js"></script>

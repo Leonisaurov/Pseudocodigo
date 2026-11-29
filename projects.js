@@ -13,6 +13,7 @@ const projectNameForm = document.getElementById("project-name-form");
 const projectStatus = document.getElementById("project-status");
 const projectExamples = document.getElementById("example-list");
 const importProjectInput = document.getElementById("import-project-file");
+const importProjectBackupInput = document.getElementById("import-project-backup-file");
 const deleteProjectButton = document.getElementById("delete-project");
 let localProjects = [];
 let activeProjectId = null;
@@ -134,6 +135,76 @@ const exportActiveProject = () => {
     download.download = safeName + ".pseudo";
     download.click();
     window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+};
+
+const downloadTextFile = (filename, contents, mimeType) => {
+    const url = URL.createObjectURL(new Blob([contents], { type: mimeType }));
+    const download = document.createElement("a");
+    download.href = url;
+    download.download = filename;
+    download.click();
+    window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+};
+
+const exportAllProjects = () => {
+    saveActiveProject();
+    const backup = {
+        format: "pseudocodigo-projects",
+        version: 1,
+        exportedAt: new Date().toISOString(),
+        projects: localProjects.map(({ name, code }) => ({ name, code }))
+    };
+    downloadTextFile("respaldo-pseudocodigo.json", JSON.stringify(backup, null, 2), "application/json;charset=utf-8");
+    setProjectStatus("Respaldo descargado.");
+};
+
+const importProjectBackup = async () => {
+    const file = importProjectBackupInput.files && importProjectBackupInput.files[0];
+    importProjectBackupInput.value = "";
+    if (!file) return;
+    if (file.size > 20 * 1024 * 1024) {
+        setProjectStatus("El respaldo supera el límite de 20 MB.");
+        return;
+    }
+    try {
+        const backup = JSON.parse(await file.text());
+        if (!backup || backup.format !== "pseudocodigo-projects" || backup.version !== 1 ||
+            !Array.isArray(backup.projects) || backup.projects.length === 0) {
+            throw new Error("El archivo no es un respaldo compatible.");
+        }
+        if (localProjects.length + backup.projects.length > MAX_LOCAL_PROJECTS) {
+            throw new Error("El respaldo excede el límite de " + MAX_LOCAL_PROJECTS + " proyectos locales.");
+        }
+        const reservedNames = new Set(localProjects.map(project => project.name.toLocaleLowerCase()));
+        const reserveUniqueName = requestedName => {
+            const baseName = requestedName.trim() || "Proyecto importado";
+            let name = baseName;
+            let suffix = 2;
+            while (reservedNames.has(name.toLocaleLowerCase())) name = baseName + " " + suffix++;
+            reservedNames.add(name.toLocaleLowerCase());
+            return name;
+        };
+        const imported = backup.projects.map(project => {
+            if (!project || typeof project.name !== "string" || typeof project.code !== "string" ||
+                project.code.length > MAX_PROJECT_SOURCE_LENGTH) {
+                throw new Error("El respaldo contiene un proyecto inválido o demasiado grande.");
+            }
+            return {
+                id: createProjectId(),
+                name: reserveUniqueName(project.name),
+                code: project.code,
+                updatedAt: Date.now()
+            };
+        });
+        saveActiveProject();
+        localProjects.push(...imported);
+        const saved = persistProjects();
+        renderProjectList();
+        setProjectStatus(saved ? imported.length + " proyectos restaurados." :
+            "Los proyectos se cargaron en memoria, pero no se pudieron guardar en este navegador.");
+    } catch (error) {
+        setProjectStatus(error.message || "No se pudo leer el respaldo.");
+    }
 };
 
 const importProjectFile = async () => {
@@ -269,6 +340,9 @@ document.getElementById("delete-project").addEventListener("click", () => {
 document.getElementById("export-project").addEventListener("click", exportActiveProject);
 document.getElementById("import-project").addEventListener("click", () => importProjectInput.click());
 importProjectInput.addEventListener("change", importProjectFile);
+document.getElementById("export-all-projects").addEventListener("click", exportAllProjects);
+document.getElementById("import-project-backup").addEventListener("click", () => importProjectBackupInput.click());
+importProjectBackupInput.addEventListener("change", importProjectBackup);
 
 editorElement.addEventListener("input", () => {
     if (projectSaveTimeout !== null) window.clearTimeout(projectSaveTimeout);

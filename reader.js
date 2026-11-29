@@ -19,13 +19,20 @@ const variableList = document.getElementById("variable-list");
 const breakpointForm = document.getElementById("breakpoint-form");
 const breakpointInput = document.getElementById("breakpoint-line");
 const breakpointList = document.getElementById("breakpoint-list");
+const openDiagnosticsButton = document.getElementById("open-diagnostics");
+const closeDiagnosticsButton = document.getElementById("close-diagnostics");
+const diagnosticsPanel = document.getElementById("diagnostics-panel");
+const diagnosticsList = document.getElementById("diagnostics-list");
 const documentationDialog = document.getElementById("documentation-dialog");
+const documentationFrame = document.getElementById("documentation-frame");
 const closeDocumentationButton = document.getElementById("close-documentation");
 const continueButton = document.getElementById("debug-continue");
 const stepButton = document.getElementById("debug-step");
+const stepBackButton = document.getElementById("debug-back");
 const pauseButton = document.getElementById("debug-pause");
 
 const MAX_OUTPUT_LINES = 10000;
+const DIAGNOSTIC_DEBOUNCE_MS = 400;
 let resolvePendingInput = null;
 let pendingOutput = document.createDocumentFragment();
 let outputLineCount = 0;
@@ -34,15 +41,19 @@ let lastExecutionYieldAt = 0;
 let executionController = null;
 let debuggerSession = null;
 let debuggerGutter = null;
+let diagnosticsTimeout = null;
+let currentDiagnostics = [];
 
 const openConsole = () => {
     consolePanel.hidden = false;
     openConsoleButton.setAttribute("aria-expanded", "true");
+    if (!diagnosticsPanel.hidden) openDiagnosticsButton.setAttribute("aria-expanded", "true");
 };
 
 const closeConsole = () => {
     consolePanel.hidden = true;
     openConsoleButton.setAttribute("aria-expanded", "false");
+    openDiagnosticsButton.setAttribute("aria-expanded", "false");
     openConsoleButton.focus();
 };
 
@@ -62,6 +73,9 @@ const openDocumentation = (statement, signal) => new Promise(resolve => {
         if (documentationDialog.open) documentationDialog.close();
         finish();
     };
+    const documentationUrl = new URL(documentationFrame.dataset.src, document.baseURI);
+    documentationUrl.searchParams.set("theme", document.documentElement.dataset.theme || "graphite");
+    if (documentationFrame.src !== documentationUrl.href) documentationFrame.src = documentationUrl.href;
     documentationDialog.addEventListener("close", finish, { once: true });
     signal?.addEventListener("abort", onAbort, { once: true });
     if (!documentationDialog.open) documentationDialog.showModal();
@@ -97,8 +111,83 @@ const showOutput = (value, kind = "normal", location = null) => {
             (Number.isInteger(location.column) ? ", columna " + location.column : "") + ". " + value);
         line.addEventListener("click", () => goToSourceLocation(location));
     }
+    if (debuggerSession && Number.isInteger(debuggerSession.currentStepIndex)) {
+        line.dataset.stepIndex = String(debuggerSession.currentStepIndex);
+    }
     line.textContent = String(value);
     pendingOutput.append(line);
+};
+
+const renderDiagnostics = diagnostics => {
+    currentDiagnostics = diagnostics;
+    diagnosticsList.replaceChildren();
+    const counts = diagnostics.reduce((summary, diagnostic) => {
+        summary[diagnostic.severity] = (summary[diagnostic.severity] || 0) + 1;
+        return summary;
+    }, {});
+
+    for (const diagnostic of diagnostics) {
+        const item = document.createElement("button");
+        item.type = "button";
+        item.className = "diagnostic-entry diagnostic-entry--" + diagnostic.severity;
+        item.setAttribute("aria-label", (diagnostic.severity === "error" ? "Error" :
+            diagnostic.severity === "warning" ? "Aviso" : "Información") +
+            ", línea " + diagnostic.line + ", columna " + diagnostic.column + ". " + diagnostic.message);
+        const location = document.createElement("span");
+        location.className = "diagnostic-location";
+        location.textContent = "L" + diagnostic.line + ":" + diagnostic.column;
+        const message = document.createElement("span");
+        message.textContent = diagnostic.message;
+        item.append(location, message);
+        item.addEventListener("click", () => goToSourceLocation(diagnostic));
+        diagnosticsList.append(item);
+    }
+
+    if (!diagnostics.length) {
+        openDiagnosticsButton.hidden = true;
+        openDiagnosticsButton.setAttribute("aria-expanded", "false");
+        diagnosticsPanel.hidden = true;
+        return;
+    }
+
+    openDiagnosticsButton.hidden = false;
+    const errors = counts.error || 0;
+    const warnings = counts.warning || 0;
+    const info = counts.info || 0;
+    const summary = errors ? errors + (errors === 1 ? " error" : " errores")
+        : warnings ? warnings + (warnings === 1 ? " aviso" : " avisos")
+            : info + (info === 1 ? " nota" : " notas");
+    openDiagnosticsButton.textContent = "Revisar · " + summary;
+    openDiagnosticsButton.setAttribute("aria-label", "Abrir diagnóstico: " + summary);
+    openDiagnosticsButton.classList.toggle("diagnostics-trigger--error", errors > 0);
+};
+
+const scheduleDiagnostics = () => {
+    if (diagnosticsTimeout !== null) window.clearTimeout(diagnosticsTimeout);
+    diagnosticsTimeout = window.setTimeout(() => {
+        diagnosticsTimeout = null;
+        renderDiagnostics(analyzeProgram(codeText.value).diagnostics);
+    }, DIAGNOSTIC_DEBOUNCE_MS);
+};
+
+const openDiagnostics = () => {
+    openConsole();
+    diagnosticsPanel.hidden = false;
+    openDiagnosticsButton.setAttribute("aria-expanded", "true");
+    diagnosticsPanel.scrollTop = 0;
+};
+
+const removeOutputFromStep = stepIndex => {
+    const selector = "[data-step-index]";
+    for (const line of pendingOutput.querySelectorAll(selector)) {
+        if (Number(line.dataset.stepIndex) >= stepIndex) line.remove();
+    }
+    for (const line of outputPanel.querySelectorAll(selector)) {
+        if (Number(line.dataset.stepIndex) >= stepIndex) line.remove();
+    }
+    outputLineCount = outputPanel.querySelectorAll(".output-line").length +
+        pendingOutput.querySelectorAll(".output-line").length;
+    outputPanel.scrollTop = outputPanel.scrollHeight;
 };
 
 const goToSourceLocation = location => {
@@ -120,6 +209,7 @@ const goToSourceLocation = location => {
     debugCurrentLine = targetLine;
     consolePanel.hidden = true;
     openConsoleButton.setAttribute("aria-expanded", "false");
+    openDiagnosticsButton.setAttribute("aria-expanded", "false");
     editorElement.scrollTop = Math.max(0, (targetLine - 1) * lineHeight - editorElement.clientHeight / 3);
     editorElement.scheduleHighlight?.();
     textarea.focus();
@@ -261,12 +351,15 @@ const updateDebuggerControls = () => {
     continueButton.disabled = !running || !paused;
     stepButton.disabled = !running || !paused;
     pauseButton.disabled = !running || paused || debuggerSession.pauseBeforeNext;
+    stepBackButton.disabled = !running || !paused || !debuggerSession.canStepBack;
     stopExecutionButton.disabled = !executionController;
 };
 
-const createDebuggerHook = session => (statement, variables, signal) => {
+const createDebuggerHook = session => (statement, variables, signal, context) => {
     session.lastStatement = statement;
     session.variables = variables;
+    session.currentStepIndex = context.stepIndex;
+    session.canStepBack = context.canStepBack;
     const line = Number.isInteger(statement.line) ? statement.line : 1;
     const shouldPause = session.pauseBeforeNext || debugBreakpointLines.has(line);
     if (!shouldPause) return;
@@ -278,34 +371,46 @@ const createDebuggerHook = session => (statement, variables, signal) => {
     updateDebuggerControls();
 
     return new Promise(resolve => {
-        const release = () => {
+        const release = result => {
             signal?.removeEventListener("abort", release);
             session.resume = null;
             session.paused = false;
-            resolve();
+            resolve(result);
         };
         session.resume = release;
         signal?.addEventListener("abort", release, { once: true });
     });
 };
 
-const resumeDebugger = step => {
+const resumeDebugger = action => {
     const session = debuggerSession;
     if (!session || !session.paused || !session.resume) return;
-    session.pauseBeforeNext = step;
-    debugStatus.textContent = step ? "Ejecutando un paso…" : "Ejecutando…";
-    session.resume();
+    session.pauseBeforeNext = action !== "continue";
+    debugStatus.textContent = action === "back" ? "Retrocediendo…"
+        : action === "step" ? "Ejecutando un paso…" : "Ejecutando…";
+    session.resume(action === "back" ? { action: "back" } : undefined);
     updateDebuggerControls();
 };
 
 const startExecution = async debug => {
     if (executionController) return;
+    guardarTextoEnAlmacenamiento();
+    const analysis = analyzeProgram(codeText.value, { force: true });
+    renderDiagnostics(analysis.diagnostics);
     pendingOutput.replaceChildren();
     outputPanel.replaceChildren();
     outputLineCount = 0;
     omittedOutputLines = 0;
+    if (!analysis.program || analysis.diagnostics.some(diagnostic => diagnostic.severity === "error")) {
+        debuggerPanel.hidden = true;
+        consolePanel.classList.remove("console--debugging");
+        openConsole();
+        diagnosticsPanel.hidden = false;
+        openDiagnosticsButton.setAttribute("aria-expanded", "true");
+        return;
+    }
+
     lastExecutionYieldAt = performance.now();
-    guardarTextoEnAlmacenamiento();
     openConsole();
 
     const controller = new AbortController();
@@ -316,9 +421,13 @@ const startExecution = async debug => {
         pauseBeforeNext: true,
         resume: null,
         lastStatement: null,
-        variables: new Map()
+        variables: new Map(),
+        canStepBack: false,
+        currentStepIndex: null
     } : null;
     debuggerPanel.hidden = !debug;
+    diagnosticsPanel.hidden = debug || currentDiagnostics.length === 0;
+    openDiagnosticsButton.setAttribute("aria-expanded", String(!diagnosticsPanel.hidden));
     consolePanel.classList.toggle("console--debugging", debug);
     debugButton.disabled = true;
     executeButton.disabled = true;
@@ -340,7 +449,7 @@ const startExecution = async debug => {
     }
 
     try {
-        const program = parser(scanner(codeText.value));
+        const program = analysis.program;
         const options = {
             output: value => showOutput(value),
             input: async name => {
@@ -351,7 +460,14 @@ const startExecution = async debug => {
             yieldExecution,
             signal: controller.signal
         };
-        if (debuggerSession) options.onStep = createDebuggerHook(debuggerSession);
+        if (debuggerSession) {
+            options.onStep = createDebuggerHook(debuggerSession);
+            options.historyLimit = 128;
+            options.onRewind = context => {
+                debuggerSession.currentStepIndex = context.stepIndex;
+                removeOutputFromStep(context.stepIndex);
+            };
+        }
         await interpreter(program, options);
         if (debuggerSession) {
             debuggerSession.paused = false;
@@ -401,8 +517,16 @@ closeConsoleButton.addEventListener("click", closeConsole);
 closeDocumentationButton.addEventListener("click", () => documentationDialog.close());
 stopExecutionButton.addEventListener("click", () => executionController?.abort());
 
-continueButton.addEventListener("click", () => resumeDebugger(false));
-stepButton.addEventListener("click", () => resumeDebugger(true));
+continueButton.addEventListener("click", () => resumeDebugger("continue"));
+stepButton.addEventListener("click", () => resumeDebugger("step"));
+stepBackButton.addEventListener("click", () => resumeDebugger("back"));
+openDiagnosticsButton.addEventListener("click", openDiagnostics);
+closeDiagnosticsButton.addEventListener("click", () => {
+    diagnosticsPanel.hidden = true;
+    openDiagnosticsButton.setAttribute("aria-expanded", "false");
+    if (!openDiagnosticsButton.hidden) openDiagnosticsButton.focus();
+    else closeConsoleButton.focus();
+});
 pauseButton.addEventListener("click", () => {
     if (!debuggerSession || debuggerSession.paused) return;
     debuggerSession.pauseBeforeNext = true;
@@ -438,11 +562,13 @@ editorElement.addEventListener("input", () => {
     debugBreakpointLines.clear();
     renderBreakpoints();
     renderDebuggerGutter();
+    scheduleDiagnostics();
 });
 
 editorElement.addEventListener("scroll", renderDebuggerGutter);
 window.addEventListener("resize", renderDebuggerGutter);
 renderBreakpoints();
+scheduleDiagnostics();
 
 document.addEventListener("keydown", event => {
     if (event.key === "Escape" && !consolePanel.hidden) closeConsole();
