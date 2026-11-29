@@ -1,3 +1,53 @@
+const THEME_STORAGE_KEY = "pseudocodigo.theme.v1";
+const AVAILABLE_THEMES = new Set([
+    "graphite", "catppuccin-mocha", "catppuccin-latte", "dracula", "nord"
+]);
+let activeTheme = "graphite";
+let themeSelect = null;
+
+try {
+    const savedTheme = window.localStorage.getItem(THEME_STORAGE_KEY);
+    if (AVAILABLE_THEMES.has(savedTheme)) activeTheme = savedTheme;
+} catch (error) {
+    // La apariencia predeterminada no depende del almacenamiento local.
+}
+document.documentElement.dataset.theme = activeTheme;
+
+const aplicarTema = (theme, persist = false) => {
+    activeTheme = AVAILABLE_THEMES.has(theme) ? theme : "graphite";
+    document.documentElement.dataset.theme = activeTheme;
+    if (themeSelect && themeSelect.value !== activeTheme) themeSelect.value = activeTheme;
+    if (persist) {
+        try {
+            window.localStorage.setItem(THEME_STORAGE_KEY, activeTheme);
+        } catch (error) {
+            // El tema sigue aplicado aunque no se pueda guardar.
+        }
+    }
+};
+
+const inicializarApariencia = () => {
+    themeSelect = document.getElementById("theme-select");
+    const settings = document.querySelector(".appearance-settings");
+    const summary = settings && settings.querySelector("summary");
+    if (!themeSelect || !settings || !summary) return;
+
+    themeSelect.value = activeTheme;
+    themeSelect.addEventListener("change", () => {
+        aplicarTema(themeSelect.value, true);
+        settings.open = false;
+        summary.focus();
+    });
+    document.addEventListener("pointerdown", event => {
+        if (settings.open && !settings.contains(event.target)) settings.open = false;
+    });
+    settings.addEventListener("keydown", event => {
+        if (event.key !== "Escape" || !settings.open) return;
+        settings.open = false;
+        summary.focus();
+    });
+};
+
 const EDITOR_STORAGE_KEY = "pseudocodigo.editor.v1";
 const MAX_HIGHLIGHTED_SOURCE_LENGTH = 50000;
 const HIGHLIGHT_PATTERN = /\x60(?:\\.|[^\x60\\])*\x60|"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'|\b(?:Booleano|Decir|DOC|FIN|IR|Leer|Numero|Pedir|RE|SI|SINO|SINOT|Texto)\b|\b(?:verdadero|falso|y|o)\b|\b\d+(?:\.\d+)?\b|==|!=|<=|>=|[+\-*/%^√=<>:!]|&/gu;
@@ -399,10 +449,17 @@ const iniciarEditor = () => {
     editor.addEventListener("input", programarGuardado);
 };
 
+window.addEventListener("storage", event => {
+    if (event.key !== THEME_STORAGE_KEY && event.key !== null) return;
+    aplicarTema(event.key === null ? null : event.newValue);
+});
+
 if (document.readyState === "loading") {
+    window.addEventListener("DOMContentLoaded", inicializarApariencia, { once: true });
     window.addEventListener("DOMContentLoaded", iniciarEditor, { once: true });
     window.addEventListener("load", iniciarEditor, { once: true });
 } else {
+    inicializarApariencia();
     iniciarEditor();
 }
 

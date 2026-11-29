@@ -1,0 +1,23 @@
+Decir "Planificador de presupuesto mensual"
+Decir "Ingresa tus ingresos del mes"
+Pedir ingresos
+Numero ingresos
+
+Decir "Ingresa tus gastos previstos"
+Pedir gastos
+Numero gastos
+
+Decir "Ingresa tu objetivo de ahorro"
+Pedir ahorro_objetivo
+Numero ahorro_objetivo
+
+disponible = ingresos - gastos - ahorro_objetivo
+Decir `Disponible después del ahorro: ${disponible}`
+
+SI disponible < 0
+    Decir "El plan supera los ingresos disponibles."
+SINOT disponible == 0
+    Decir "El presupuesto queda justo."
+SINO
+    Decir "El presupuesto conserva un margen."
+FIN

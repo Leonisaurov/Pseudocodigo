@@ -1,8 +1,134 @@
 :root {
     color-scheme: dark;
     font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
-    background: #111315;
-    color: #f1f3f4;
+    --page-bg: #111315;
+    --surface: #181a1b;
+    --surface-alt: #202428;
+    --text: #f1f3f4;
+    --muted: #b5bec9;
+    --border: #343a40;
+    --border-strong: #5b6470;
+    --accent: #2864c5;
+    --accent-hover: #3477df;
+    --accent-text: #fff;
+    --focus: #8db8ff;
+    --selection: #28466d;
+    --hover: #2d3540;
+    --input-bg: #111315;
+    --secondary-bg: #343a40;
+    --secondary-hover: #495057;
+    --token-string: #e2b23a;
+    --token-keyword: #337dff;
+    --token-number: #ffdb1a;
+    --token-operator: #988f81;
+    --error: #ff8c8c;
+    --shadow: #0009;
+    background: var(--page-bg);
+    color: var(--text);
+}
+
+:root[data-theme="catppuccin-mocha"] {
+    color-scheme: dark;
+    --page-bg: #1e1e2e;
+    --surface: #181825;
+    --surface-alt: #313244;
+    --text: #cdd6f4;
+    --muted: #a6adc8;
+    --border: #45475a;
+    --border-strong: #585b70;
+    --accent: #89b4fa;
+    --accent-hover: #b4befe;
+    --accent-text: #1e1e2e;
+    --focus: #89b4fa;
+    --selection: #45475a;
+    --hover: #313244;
+    --input-bg: #11111b;
+    --secondary-bg: #313244;
+    --secondary-hover: #45475a;
+    --token-string: #a6e3a1;
+    --token-keyword: #cba6f7;
+    --token-number: #fab387;
+    --token-operator: #9399b2;
+    --error: #f38ba8;
+    --shadow: #11111b99;
+}
+
+:root[data-theme="catppuccin-latte"] {
+    color-scheme: light;
+    --page-bg: #eff1f5;
+    --surface: #e6e9ef;
+    --surface-alt: #dce0e8;
+    --text: #4c4f69;
+    --muted: #6c6f85;
+    --border: #bcc0cc;
+    --border-strong: #9ca0b0;
+    --accent: #1e66f5;
+    --accent-hover: #1754cf;
+    --accent-text: #fff;
+    --focus: #1e66f5;
+    --selection: #ccd0da;
+    --hover: #dce0e8;
+    --input-bg: #fff;
+    --secondary-bg: #dce0e8;
+    --secondary-hover: #ccd0da;
+    --token-string: #2f7620;
+    --token-keyword: #8538ea;
+    --token-number: #b24608;
+    --token-operator: #646777;
+    --error: #d20f39;
+    --shadow: #4c4f6926;
+}
+
+:root[data-theme="dracula"] {
+    color-scheme: dark;
+    --page-bg: #282a36;
+    --surface: #21222c;
+    --surface-alt: #343746;
+    --text: #f8f8f2;
+    --muted: #c6c6c2;
+    --border: #44475a;
+    --border-strong: #6272a4;
+    --accent: #bd93f9;
+    --accent-hover: #ff79c6;
+    --accent-text: #282a36;
+    --focus: #8be9fd;
+    --selection: #44475a;
+    --hover: #343746;
+    --input-bg: #191a21;
+    --secondary-bg: #44475a;
+    --secondary-hover: #6272a4;
+    --token-string: #f1fa8c;
+    --token-keyword: #ff79c6;
+    --token-number: #bd93f9;
+    --token-operator: #8be9fd;
+    --error: #ff5555;
+    --shadow: #191a2199;
+}
+
+:root[data-theme="nord"] {
+    color-scheme: dark;
+    --page-bg: #2e3440;
+    --surface: #3b4252;
+    --surface-alt: #434c5e;
+    --text: #eceff4;
+    --muted: #d8dee9;
+    --border: #4c566a;
+    --border-strong: #616e88;
+    --accent: #88c0d0;
+    --accent-hover: #8fbcbb;
+    --accent-text: #2e3440;
+    --focus: #88c0d0;
+    --selection: #4c566a;
+    --hover: #434c5e;
+    --input-bg: #2e3440;
+    --secondary-bg: #434c5e;
+    --secondary-hover: #4c566a;
+    --token-string: #a3be8c;
+    --token-keyword: #98b2cc;
+    --token-number: #c4a6be;
+    --token-operator: #d8dee9;
+    --error: #bf616a;
+    --shadow: #2e344099;
 }
 
 * {
@@ -13,28 +139,28 @@ body {
     min-width: 320px;
     min-height: 100vh;
     margin: 0;
-    background: #111315;
+    background: var(--page-bg);
 }
 
 button {
     min-height: 42px;
     padding: 0.55rem 1rem;
-    border: 1px solid #5b6470;
+    border: 1px solid var(--border-strong);
     border-radius: 0.4rem;
-    background: #2864c5;
-    color: #fff;
+    background: var(--accent);
+    color: var(--accent-text);
     font: inherit;
     font-weight: 600;
     cursor: pointer;
 }
 
 button:hover {
-    background: #3477df;
+    background: var(--accent-hover);
 }
 
 button:focus-visible,
 code-input:focus-within {
-    outline: 3px solid #8db8ff;
+    outline: 3px solid var(--focus);
     outline-offset: 2px;
 }
 
@@ -59,6 +185,87 @@ code-input:focus-within {
     gap: 0.75rem;
 }
 
+.editor-header {
+    display: flex;
+    min-height: 2.25rem;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.75rem;
+}
+
+.appearance-settings {
+    position: relative;
+    flex: 0 0 auto;
+}
+
+.appearance-settings summary {
+    display: grid;
+    width: 2.25rem;
+    height: 2.25rem;
+    place-items: center;
+    border: 1px solid var(--border);
+    border-radius: 0.4rem;
+    color: var(--muted);
+    cursor: pointer;
+    list-style: none;
+}
+
+.appearance-settings summary::-webkit-details-marker {
+    display: none;
+}
+
+.appearance-settings summary:hover {
+    background: var(--surface-alt);
+    color: var(--text);
+}
+
+.appearance-settings summary:focus-visible,
+.appearance-panel select:focus-visible {
+    outline: 3px solid var(--focus);
+    outline-offset: 2px;
+}
+
+.appearance-settings summary svg {
+    width: 1.1rem;
+    height: 1.1rem;
+    fill: none;
+    stroke: currentColor;
+    stroke-linecap: round;
+    stroke-width: 1.6;
+}
+
+.appearance-panel {
+    position: absolute;
+    z-index: 6;
+    top: calc(100% + 0.5rem);
+    right: 0;
+    display: grid;
+    width: min(14rem, calc(100vw - 2rem));
+    gap: 0.45rem;
+    padding: 0.75rem;
+    border: 1px solid var(--border);
+    border-radius: 0.5rem;
+    background: var(--surface);
+    box-shadow: 0 0.6rem 1.8rem var(--shadow);
+}
+
+.appearance-panel label {
+    color: var(--muted);
+    font-size: 0.8rem;
+    font-weight: 600;
+}
+
+.appearance-panel select {
+    width: 100%;
+    min-height: 2.35rem;
+    padding: 0.4rem 0.55rem;
+    border: 1px solid var(--border-strong);
+    border-radius: 0.35rem;
+    background: var(--input-bg);
+    color: var(--text);
+    font: inherit;
+}
+
 .autocomplete-popup {
     position: absolute;
     z-index: 5;
@@ -66,10 +273,10 @@ code-input:focus-within {
     left: 0.75rem;
     width: min(22rem, calc(100% - 1.5rem));
     overflow: hidden;
-    border: 1px solid #526174;
+    border: 1px solid var(--border-strong);
     border-radius: 0.45rem;
-    background: #202428;
-    box-shadow: 0 0.6rem 1.8rem #0009;
+    background: var(--surface-alt);
+    box-shadow: 0 0.6rem 1.8rem var(--shadow);
 }
 
 .autocomplete-popup[hidden] {
@@ -88,26 +295,26 @@ code-input:focus-within {
     justify-content: space-between;
     gap: 0.75rem;
     padding: 0.4rem 0.65rem;
-    color: #f1f3f4;
+    color: var(--text);
     font: inherit;
     cursor: pointer;
 }
 
 .autocomplete-option[aria-selected="true"] {
-    background: #28466d;
+    background: var(--selection);
 }
 
 .autocomplete-option:hover {
-    background: #2d3540;
+    background: var(--hover);
 }
 
 .autocomplete-label {
-    color: #9fc1ff;
+    color: var(--accent);
     font-weight: 650;
 }
 
 .autocomplete-option small {
-    color: #c2c8d0;
+    color: var(--muted);
     font-size: 0.75rem;
     text-align: right;
 }
@@ -115,8 +322,8 @@ code-input:focus-within {
 .autocomplete-hint {
     margin: 0;
     padding: 0.45rem 0.65rem;
-    border-top: 1px solid #3c434c;
-    color: #b5bec9;
+    border-top: 1px solid var(--border);
+    color: var(--muted);
     font-size: 0.7rem;
 }
 
@@ -134,33 +341,33 @@ h2 {
 }
 
 code-input {
-    display: block;
+    display: grid;
     width: 100%;
     min-height: 320px;
     flex: 1;
     overflow: auto;
-    border: 1px solid #343a40;
+    border: 1px solid var(--border);
     border-radius: 0.45rem;
-    background: #181a1b;
-    color: #f8f9fa;
-    caret-color: #fff;
+    background: var(--surface);
+    color: var(--text);
+    caret-color: var(--text);
     font: 0.95rem/1.55 ui-monospace, SFMono-Regular, Consolas, monospace;
 }
 
 code-input strong.token--string {
-    color: #e2b23a;
+    color: var(--token-string);
 }
 
 code-input strong.token--keyword {
-    color: #337dff;
+    color: var(--token-keyword);
 }
 
 code-input strong.token--number {
-    color: #ffdb1a;
+    color: var(--token-number);
 }
 
 code-input strong.token--operator {
-    color: #988f81;
+    color: var(--token-operator);
 }
 
 code-input textarea[data-code-input-fallback] {
@@ -180,9 +387,9 @@ code-input textarea[data-code-input-fallback] {
     max-height: calc(100vh - 2rem);
     flex-direction: column;
     overflow: hidden;
-    border: 1px solid #343a40;
+    border: 1px solid var(--border);
     border-radius: 0.45rem;
-    background: #181a1b;
+    background: var(--surface);
 }
 
 .console-header {
@@ -191,18 +398,19 @@ code-input textarea[data-code-input-fallback] {
     justify-content: space-between;
     gap: 0.5rem;
     padding: 0.7rem;
-    border-bottom: 1px solid #343a40;
+    border-bottom: 1px solid var(--border);
 }
 
 .button--secondary {
     min-height: 34px;
     padding: 0.35rem 0.7rem;
-    background: #343a40;
+    background: var(--secondary-bg);
+    color: var(--text);
     font-size: 0.85rem;
 }
 
 .button--secondary:hover {
-    background: #495057;
+    background: var(--secondary-hover);
 }
 
 .output {
@@ -219,12 +427,12 @@ code-input textarea[data-code-input-fallback] {
 }
 
 .output-line--error {
-    color: #ff8c8c;
+    color: var(--error);
 }
 
 .output-notice {
     padding: 0.35rem 0;
-    color: #b5bec9;
+    color: var(--muted);
     font-size: 0.8rem;
     font-style: italic;
 }
@@ -234,8 +442,8 @@ code-input textarea[data-code-input-fallback] {
     flex-direction: column;
     gap: 0.55rem;
     padding: 0.75rem;
-    border-top: 1px solid #343a40;
-    background: #202428;
+    border-top: 1px solid var(--border);
+    background: var(--surface-alt);
 }
 
 .program-input[hidden] {
@@ -256,15 +464,15 @@ code-input textarea[data-code-input-fallback] {
     min-width: 0;
     flex: 1;
     padding: 0.55rem 0.7rem;
-    border: 1px solid #5b6470;
+    border: 1px solid var(--border-strong);
     border-radius: 0.35rem;
-    background: #111315;
-    color: #f1f3f4;
+    background: var(--input-bg);
+    color: var(--text);
     font: inherit;
 }
 
 .input-row input:focus-visible {
-    outline: 3px solid #8db8ff;
+    outline: 3px solid var(--focus);
     outline-offset: 2px;
 }
 

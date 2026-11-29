@@ -14,9 +14,19 @@ Abre http://localhost:8000 en el navegador.
 
 Al escribir dos letras aparecen sugerencias de instrucciones, etiquetas y variables conocidas. Usa las flechas para elegir, Tab para completar y Esc para cerrar. Ctrl+Espacio abre las sugerencias del contexto actual. Completar `SI` inserta un bloque con su `FIN`.
 
+## Apariencia
+
+El control de sol abre un selector compacto con los temas Grafito, Catppuccin Mocha, Catppuccin Latte, Dracula y Nord. La selección se guarda localmente sin afectar al código del editor.
+
 ## Ejemplos
 
-La carpeta examples contiene programas ejecutables que muestran entrada y salida, clasificación con condiciones, llamadas a subrutinas y una calculadora con repetición.
+La carpeta `examples` contiene programas ejecutables para distintos recorridos:
+
+- `calculadora.pseudo`: entrada, conversiones, condiciones y una calculadora que se repite.
+- `fizzbuzz.pseudo`: módulo, condiciones y una subrutina recursiva acotada.
+- `presupuesto.pseudo`: varias entradas, operaciones e interpolación de resultados.
+- `temperatura.pseudo`: conversiones Celsius, Fahrenheit y Kelvin.
+- `condiciones.pseudo`, `nota.pseudo`, `saludo.pseudo` y `subrutinas.pseudo`: ejemplos pequeños de decisiones, entrada y llamadas.
 
 ## Pruebas
 

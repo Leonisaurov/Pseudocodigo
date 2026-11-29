@@ -302,6 +302,33 @@ test("los ejemplos de saludo, nota, condiciones y subrutinas se pueden ejecutar"
     );
 });
 
+test("los proyectos nuevos de ejemplos producen resultados esperados", async () => {
+    const fizzbuzz = await run(example("fizzbuzz.pseudo"));
+    assert.equal(fizzbuzz.length, 32);
+    assert.deepEqual(fizzbuzz.slice(0, 7), ["FizzBuzz del 1 al 30", 1, 2, "Fizz", 4, "Buzz", "Fizz"]);
+    assert.equal(fizzbuzz[15], "FizzBuzz");
+    assert.equal(fizzbuzz[30], "FizzBuzz");
+    assert.equal(fizzbuzz[31], "Secuencia terminada.");
+
+    assert.deepEqual(await run(example("temperatura.pseudo"), ["25"]), [
+        "Conversor de temperatura",
+        "Escribe grados Celsius",
+        "Celsius: 25 °C",
+        "Fahrenheit: 77 °F",
+        "Kelvin: 298.15 K",
+        "La temperatura está dentro del rango físico conocido."
+    ]);
+
+    assert.deepEqual(await run(example("presupuesto.pseudo"), ["2500", "1600", "500"]), [
+        "Planificador de presupuesto mensual",
+        "Ingresa tus ingresos del mes",
+        "Ingresa tus gastos previstos",
+        "Ingresa tu objetivo de ahorro",
+        "Disponible después del ahorro: 400",
+        "El presupuesto conserva un margen."
+    ]);
+});
+
 test("el ejemplo de calculadora resuelve una operación y vuelve de la subrutina", async () => {
     const output = await run(example("calculadora.pseudo"), ["2", "3", "+", "n"]);
     assert.deepEqual(output, [

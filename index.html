@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="es">
+<html lang="es" data-theme="graphite">
     <head>
         <meta charset="UTF-8">
         <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -21,7 +21,27 @@
         <noscript>Este intérprete necesita JavaScript para funcionar. Actívalo en tu navegador.</noscript>
         <main class="container">
             <section class="editor-panel" aria-labelledby="editor-heading">
-                <h1 id="editor-heading">Intérprete de pseudocódigo</h1>
+                <header class="editor-header">
+                    <h1 id="editor-heading">Intérprete de pseudocódigo</h1>
+                    <details class="appearance-settings">
+                        <summary aria-label="Apariencia" title="Apariencia">
+                            <svg aria-hidden="true" viewBox="0 0 24 24">
+                                <circle cx="12" cy="12" r="4"></circle>
+                                <path d="M12 2v2m0 16v2M4.93 4.93l1.42 1.42m11.3 11.3 1.42 1.42M2 12h2m16 0h2M4.93 19.07l1.42-1.42m11.3-11.3 1.42-1.42"></path>
+                            </svg>
+                        </summary>
+                        <div class="appearance-panel">
+                            <label for="theme-select">Tema</label>
+                            <select id="theme-select">
+                                <option value="graphite">Grafito</option>
+                                <option value="catppuccin-mocha">Catppuccin Mocha</option>
+                                <option value="catppuccin-latte">Catppuccin Latte</option>
+                                <option value="dracula">Dracula</option>
+                                <option value="nord">Nord</option>
+                            </select>
+                        </div>
+                    </details>
+                </header>
                 <label class="visually-hidden" for="code">Código del programa</label>
                 <code-input id="code" aria-label="Código del programa" template="syntax-highlighted">
                     <textarea data-code-input-fallback>Inicio:

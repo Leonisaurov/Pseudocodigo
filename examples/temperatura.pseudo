@@ -1,0 +1,17 @@
+Decir "Conversor de temperatura"
+Decir "Escribe grados Celsius"
+Pedir celsius
+Numero celsius
+
+fahrenheit = (celsius * 9 / 5) + 32
+kelvin = celsius + 273.15
+
+Decir `Celsius: ${celsius} °C`
+Decir `Fahrenheit: ${fahrenheit} °F`
+Decir `Kelvin: ${kelvin} K`
+
+SI celsius < -273.15
+    Decir "La temperatura está por debajo del cero absoluto."
+SINO
+    Decir "La temperatura está dentro del rango físico conocido."
+FIN

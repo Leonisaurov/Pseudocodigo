@@ -1,0 +1,23 @@
+Inicio:
+    numero = 1
+    Decir "FizzBuzz del 1 al 30"
+    IR MostrarSiguiente
+    Decir "Secuencia terminada."
+    FIN
+
+MostrarSiguiente:
+    SI numero > 30
+        RE
+    FIN
+    SI numero % 15 == 0
+        Decir "FizzBuzz"
+    SINOT numero % 3 == 0
+        Decir "Fizz"
+    SINOT numero % 5 == 0
+        Decir "Buzz"
+    SINO
+        Decir numero
+    FIN
+    numero = numero + 1
+    IR MostrarSiguiente
+    RE
