@@ -24,6 +24,10 @@ Las pruebas usan el ejecutor integrado de Node.js y no requieren dependencias ex
 
     npm test
 
+## API JavaScript
+
+El flujo básico es `scanner(código)`, `parser(tokens)` y `await interpreter(programa, opciones)`. `opciones.input(nombre, signal)` puede devolver texto o `null`; `null` cancela la entrada y `""` es una respuesta vacía válida. `output(valor, signal)` y `yieldExecution(signal)` aceptan callbacks síncronos o asíncronos. Un `AbortSignal` opcional en `opciones.signal` permite cancelar la ejecución, incluso mientras espera esos callbacks; la promesa termina con un error llamado `AbortError`. Los errores lanzados o rechazados por los callbacks se propagan. Si el programa pide entrada y no se configuró `input`, el intérprete devuelve un error claro.
+
 ## Sintaxis
 
 Escribe una instrucción por línea. Los nombres distinguen mayúsculas de minúsculas. Se permiten letras Unicode y guiones bajos en los nombres de variables y etiquetas. Los comentarios empiezan con dos barras.

@@ -174,6 +174,109 @@ test("rechaza desbordamientos en las operaciones aritméticas", async () => {
 test("un RE sin llamada pendiente y una entrada cancelada dan errores", async () => {
     await assert.rejects(run("RE\n"), /RE no tiene una llamada IR pendiente/);
     await assert.rejects(run("Pedir respuesta\n"), /Se canceló la entrada/);
+    await assert.rejects(
+        interpreter(parser(scanner("Leer respuesta\n"))),
+        /No se configuró una función de entrada/
+    );
+});
+
+test("valida el contrato de entrada y conserva las entradas vacías", async () => {
+    assert.deepEqual(await run("Pedir respuesta\nDecir respuesta\n", [""]), [""]);
+    await assert.rejects(run("Pedir respuesta\n", [42]), /La entrada debe devolver texto o null/);
+    await assert.rejects(
+        interpreter(parser(scanner("Pedir respuesta\n")), { input: async () => undefined }),
+        /La entrada debe devolver texto o null/
+    );
+});
+
+test("valida argumentos de la API y admite opciones nulas", async () => {
+    await interpreter([], null);
+    await assert.rejects(interpreter(null), /El programa debe ser una lista de instrucciones/);
+    await assert.rejects(interpreter([null]), /debe ser un nodo sintáctico/);
+    await assert.rejects(interpreter([], "opciones"), /Las opciones del intérprete deben ser un objeto/);
+    await assert.rejects(interpreter([], () => {}), /Las opciones del intérprete deben ser un objeto/);
+    await assert.rejects(interpreter([], { signal: { aborted: false } }), /io.signal debe ser un AbortSignal/);
+
+    const controller = new AbortController();
+    controller.abort();
+    await assert.rejects(interpreter([], { signal: controller.signal }), error => error.name === "AbortError");
+});
+
+test("AbortSignal cancela la ejecución mientras espera entrada o salida", async () => {
+    const inputController = new AbortController();
+    let receivedSignal;
+    const inputExecution = interpreter(parser(scanner("Pedir respuesta\n")), {
+        signal: inputController.signal,
+        input: (name, signal) => {
+            receivedSignal = signal;
+            return new Promise(() => {});
+        }
+    });
+    await new Promise(resolve => setImmediate(resolve));
+    assert.equal(receivedSignal, inputController.signal);
+    inputController.abort();
+    await assert.rejects(inputExecution, error => error.name === "AbortError" && error.line === 1);
+
+    const outputController = new AbortController();
+    let outputSignal;
+    const outputExecution = interpreter(parser(scanner("Decir 1\n")), {
+        signal: outputController.signal,
+        output: (value, signal) => {
+            outputSignal = signal;
+            return new Promise(() => {});
+        }
+    });
+    await new Promise(resolve => setImmediate(resolve));
+    assert.equal(outputSignal, outputController.signal);
+    outputController.abort();
+    await assert.rejects(outputExecution, error => error.name === "AbortError");
+
+    const syncController = new AbortController();
+    const values = [];
+    const syncExecution = interpreter(parser(scanner("Decir 1\nDecir 2\n")), {
+        signal: syncController.signal,
+        output: value => {
+            values.push(value);
+            syncController.abort();
+        }
+    });
+    await assert.rejects(syncExecution, error => error.name === "AbortError");
+    assert.deepEqual(values, [1]);
+
+    const loopController = new AbortController();
+    const loopProgram = parser(scanner(
+        Array.from({ length: 8193 }, (_, index) => "valor_" + index + " = " + index).join("\n")
+    ));
+    const abortTimer = setTimeout(() => loopController.abort(), 0);
+    await assert.rejects(
+        interpreter(loopProgram, {
+            signal: loopController.signal,
+            yieldExecution(signal) { assert.equal(signal, loopController.signal); }
+        }),
+        error => error.name === "AbortError"
+    );
+    clearTimeout(abortTimer);
+});
+
+test("propaga los errores de los callbacks de salida", async () => {
+    await assert.rejects(
+        interpreter(parser(scanner("Decir 1\n")), { output: () => { throw new Error("falló salida"); } }),
+        /falló salida/
+    );
+});
+
+test("mantiene la aridad existente de callbacks cuando no hay señal", async () => {
+    let inputArguments;
+    let outputArguments;
+    await interpreter(parser(scanner("Pedir valor\nDecir valor\n")), {
+        input: (...args) => {
+            inputArguments = args.length;
+            return "listo";
+        },
+        output: (...args) => { outputArguments = args.length; }
+    });
+    assert.equal(inputArguments, 1);
+    assert.equal(outputArguments, 1);
 });
 
 test("detiene una cadena de llamadas IR excesivamente anidada", async () => {
@@ -271,10 +374,12 @@ test("espera salidas asíncronas para conservar su orden", async () => {
 test("cede el control en programas largos cuando se solicita", async () => {
     const source = Array.from({ length: 8193 }, (_, index) => "valor_" + index + " = " + index).join("\n");
     let yields = 0;
+    let yieldArgumentCount;
     await interpreter(parser(scanner(source)), {
-        yieldExecution: async () => { yields++; }
+        yieldExecution: async (...args) => { yields++; yieldArgumentCount = args.length; }
     });
     assert.equal(yields, 1);
+    assert.equal(yieldArgumentCount, 0);
 });
 
 test("evalúa cadenas largas de operadores sin desbordar la pila", async () => {

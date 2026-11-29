@@ -1,4 +1,10 @@
 const interpreter = async (program, io = {}) => {
+    if (!Array.isArray(program)) throw new TypeError("El programa debe ser una lista de instrucciones");
+    io = io ?? {};
+    if (typeof io !== "object") {
+        throw new TypeError("Las opciones del intérprete deben ser un objeto");
+    }
+
     const variables = new Map();
     const labels = new Map();
     const returnStack = [];
@@ -8,9 +14,18 @@ const interpreter = async (program, io = {}) => {
     const maxExecutedStatements = 100000;
 
     const output = typeof io.output === "function" ? io.output : value => console.log(value);
-    const input = typeof io.input === "function" ? io.input : async () => null;
-    const yieldExecution = typeof io.yieldExecution === "function" ? io.yieldExecution : null;
+    const input = typeof io.input === "function" ? io.input : null;
+    const signal = io.signal ?? null;
+    const emitOutput = signal ? value => output(value, signal) : output;
+    const yieldExecution = typeof io.yieldExecution === "function"
+        ? io.yieldExecution
+        : signal ? () => new Promise(resolve => setTimeout(resolve, 0)) : null;
     let statementsUntilYield = 8192;
+
+    if (signal !== null && (typeof signal.aborted !== "boolean" ||
+        typeof signal.addEventListener !== "function" || typeof signal.removeEventListener !== "function")) {
+        throw new TypeError("io.signal debe ser un AbortSignal");
+    }
 
     const runtimeError = (message, statement) => {
         const line = statement && statement.line ? statement.line : 1;
@@ -19,6 +34,43 @@ const interpreter = async (program, io = {}) => {
         error.line = line;
         error.column = column;
         throw error;
+    };
+
+    const createAbortError = statement => {
+        const error = new Error("La ejecución fue cancelada");
+        error.name = "AbortError";
+        if (statement) {
+            error.line = statement.line || 1;
+            error.column = statement.column || 1;
+        }
+        return error;
+    };
+
+    const awaitWithAbort = (value, statement) => {
+        if (signal.aborted) return Promise.reject(createAbortError(statement));
+        return new Promise((resolve, reject) => {
+            let settled = false;
+            const cleanup = () => signal.removeEventListener("abort", onAbort);
+            const onAbort = () => {
+                if (settled) return;
+                settled = true;
+                cleanup();
+                reject(createAbortError(statement));
+            };
+            signal.addEventListener("abort", onAbort, { once: true });
+            Promise.resolve(value).then(result => {
+                if (settled) return;
+                settled = true;
+                cleanup();
+                resolve(result);
+            }, error => {
+                if (settled) return;
+                settled = true;
+                cleanup();
+                reject(error);
+            });
+            if (signal.aborted) onAbort();
+        });
     };
 
     const readVariable = (name, statement) => {
@@ -47,6 +99,9 @@ const interpreter = async (program, io = {}) => {
 
     for (let index = 0; index < program.length; index++) {
         const statement = program[index];
+        if (!statement || typeof statement !== "object") {
+            throw new TypeError("La instrucción " + (index + 1) + " debe ser un nodo sintáctico");
+        }
         if (statement.type !== "Label") continue;
         if (labels.has(statement.name)) runtimeError("La etiqueta '" + statement.name + "' está repetida", statement);
         labels.set(statement.name, index);
@@ -202,8 +257,10 @@ const interpreter = async (program, io = {}) => {
 
     const executeCommand = statement => {
         switch (statement.name) {
-            case "Decir":
-                return output(evaluate(statement.expression));
+            case "Decir": {
+                const value = evaluate(statement.expression);
+                return emitOutput(value);
+            }
             case "Numero": {
                 const value = toNumber(readVariable(statement.target, statement), statement);
                 variables.set(statement.target, value);
@@ -263,12 +320,23 @@ const interpreter = async (program, io = {}) => {
     };
 
     const readInput = async statement => {
-        const value = await input(statement.target);
+        if (!input) {
+            runtimeError("No se configuró una función de entrada para '" + statement.target + "'", statement);
+        }
+        const value = signal
+            ? await awaitWithAbort(input(statement.target, signal), statement)
+            : await input(statement.target);
         if (value === null) runtimeError("Se canceló la entrada para '" + statement.target + "'", statement);
+        if (typeof value !== "string") {
+            runtimeError("La entrada debe devolver texto o null", statement);
+        }
         variables.set(statement.target, value);
     };
 
+    if (signal && signal.aborted) throw createAbortError();
+
     while (executionStack.length > 0) {
+        if (signal && signal.aborted) throw createAbortError();
         const frame = executionStack[executionStack.length - 1];
         if (frame.index >= frame.statements.length) {
             executionStack.pop();
@@ -288,13 +356,20 @@ const interpreter = async (program, io = {}) => {
         const result = executeStatement(statement);
         if (result === stopProgram) return;
         if (statement.type === "Command" && statement.name === "Decir" && result && typeof result.then === "function") {
-            await result;
+            if (signal) await awaitWithAbort(result, statement);
+            else await result;
         }
         if (yieldExecution && --statementsUntilYield === 0) {
-            const yieldResult = yieldExecution();
-            if (yieldResult && typeof yieldResult.then === "function") await yieldResult;
+            const yieldResult = signal ? yieldExecution(signal) : yieldExecution();
+            if (yieldResult && typeof yieldResult.then === "function") {
+                if (signal) await awaitWithAbort(yieldResult, statement);
+                else await yieldResult;
+            } else if (signal) {
+                await awaitWithAbort(new Promise(resolve => setTimeout(resolve, 0)), statement);
+            }
             statementsUntilYield = 8192;
         }
+        if (signal && signal.aborted) throw createAbortError(statement);
     }
 };
 
