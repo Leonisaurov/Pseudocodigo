@@ -1,0 +1,72 @@
+# Intérprete de pseudocódigo
+
+Editor e intérprete de un lenguaje sencillo de pseudocódigo en español. La aplicación funciona en el navegador y no necesita un proceso de compilación.
+
+## Ejecutar localmente
+
+Clona el repositorio y sirve la carpeta con cualquier servidor estático. Por ejemplo:
+
+    python3 -m http.server 8000
+
+Abre http://localhost:8000 en el navegador.
+
+## Sintaxis
+
+Escribe una instrucción por línea. Los nombres distinguen mayúsculas de minúsculas. Se permiten letras Unicode y guiones bajos en los nombres de variables y etiquetas. Los comentarios empiezan con dos barras.
+
+### Variables, entrada y salida
+
+    nombre = "Ada"
+    Decir "Hola, " + nombre
+    Pedir respuesta
+    Leer otraRespuesta
+
+Pedir y Leer solicitan texto al usuario. Decir escribe un valor en el panel Salida.
+
+### Conversiones
+
+- Numero variable convierte el valor a número y muestra un error si no es válido.
+- Texto variable convierte el valor a texto.
+- Booleano variable acepta verdadero/falso, sí/no o 1/0.
+
+### Condiciones
+
+Cada bloque SI termina con FIN. SINOT añade condiciones alternativas y SINO añade el caso restante. Los bloques se pueden anidar.
+
+    SI nota >= 60
+        Decir "Aprobado"
+    SINOT nota >= 50
+        Decir "Recuperación"
+    SINO
+        Decir "No aprobado"
+    FIN
+
+FIN fuera de un bloque SI termina el programa.
+
+### Expresiones
+
+Se admiten paréntesis y los operadores:
+
+- Aritmética: +, -, *, /, %, ^ y raíz cuadrada con √.
+- Comparación: ==, !=, <, <=, > y >=.
+- Lógica: y, o y negación con !.
+
+Las condiciones y los operandos lógicos deben producir verdadero o falso. Las cadenas entre comillas dobles o simples admiten escapes como barra invertida, comillas, salto de línea y tabulación. Las cadenas con acento grave permiten interpolar expresiones entre llaves precedidas por el signo dólar.
+
+### Etiquetas y subrutinas
+
+Declara etiquetas en el nivel principal y llama a ellas con IR. RE regresa a la instrucción posterior a la llamada.
+
+    Inicio:
+        IR Saludo
+        FIN
+
+    Saludo:
+        Decir "Hola"
+        RE
+
+Las etiquetas no pueden declararse dentro de un bloque SI. Las referencias a etiquetas inexistentes producen un error con ubicación.
+
+## Limitaciones
+
+DOC está reservado y muestra un error porque el proyecto todavía no tiene una página de documentación integrada. La entrada se solicita mediante el cuadro del navegador. La ejecución se detiene con un error tras 100000 instrucciones para evitar bucles infinitos.

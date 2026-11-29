@@ -1,207 +1,224 @@
-const interpreter = (program) => {
+const interpreter = (program, io = {}) => {
+    const variables = new Map();
+    const labels = new Map();
+    const returnStack = [];
+    const executionStack = [{ statements: program, index: 0 }];
+    let executedStatements = 0;
+    const maxExecutedStatements = 100000;
 
-    const vars = {};
-    const pointer = {};
-    const dotter = [];
-    let IFE = true;
-    let ELSA = 0;
-    let statement;
+    const output = typeof io.output === "function" ? io.output : value => console.log(value);
+    const input = typeof io.input === "function"
+        ? io.input
+        : name => typeof window !== "undefined" ? window.prompt("Introduce un valor para " + name + ":") : null;
 
-    const endStatement = Symbol("Termina el programa");
-
-    const execute = (statement) => {
-        return eval(`${statement.type}Act(statement)`);
+    const runtimeError = (message, statement) => {
+        const line = statement && statement.line ? statement.line : 1;
+        const column = statement && statement.column ? statement.column : 1;
+        const error = new Error(message + " (línea " + line + ", columna " + column + ")");
+        error.line = line;
+        error.column = column;
+        throw error;
     };
 
-    const solve = (statement) => {
-        return eval(`${statement.type}Act(statement)`);
+    const readVariable = (name, statement) => {
+        if (!variables.has(name)) runtimeError("La variable '" + name + "' no tiene un valor", statement);
+        return variables.get(name);
+    };
+
+    const toNumber = (value, statement) => {
+        if (typeof value === "string" && value.trim() === "") {
+            runtimeError("Se esperaba un valor numérico", statement);
+        }
+        const number = Number(value);
+        if (!Number.isFinite(number)) runtimeError("Se esperaba un valor numérico", statement);
+        return number;
+    };
+
+    const requireBoolean = (value, statement) => {
+        if (typeof value !== "boolean") runtimeError("La condición debe producir un booleano", statement);
+        return value;
+    };
+
+    for (let index = 0; index < program.length; index++) {
+        const statement = program[index];
+        if (statement.type !== "Label") continue;
+        if (labels.has(statement.name)) runtimeError("La etiqueta '" + statement.name + "' está repetida", statement);
+        labels.set(statement.name, index);
     }
 
-    const getV = (statement) => {
-        return eval(`${statement.type}Get(statement)`);
-    };
-
-    const OrderAct = (stmt) => {
-        switch (stmt.instruc.content) {
-            case "Decir":
-                alert(getV(stmt.expr));
-                break;
-            case "Pedir":
-                vars[solve(stmt.expr)] = prompt();
-                break;
-            case "FIN":
-                return endStatement;
-            case "Numero":
-                vars[solve(stmt.expr)] = Number(vars[solve(stmt.expr)]);
-                break;
-            case "Texto":
-                vars[solve(stmt.expr)] = String(getV(stmt.expr));
-                break;
-            case "Booleano":
-                vars[solve(stmt.expr)] = (["verdadero", 1].indexOf(getV(stmt.expr)) == -1 ? false : true);
-                break;
-            case "IR":
-                dotter.push(statement);
-                statement = pointer[solve(stmt.expr)] - 1;
-                break;
-            case "RE":
-                if(dotter.length == 0) break;
-                statement = dotter.pop();
-                break;
-            case "SI":
-                if (!getV(stmt.expr)) {
-                    IFE = false;
-                    ELSA = 1;
-                } else {
-                    ELSA = -1;
+    const evaluate = expression => {
+        switch (expression.type) {
+            case "Literal":
+                return expression.value;
+            case "Variable":
+                return readVariable(expression.name, expression);
+            case "Unary": {
+                const operand = evaluate(expression.operand);
+                switch (expression.op) {
+                    case "Resta":
+                        return -toNumber(operand, expression);
+                    case "Bang":
+                        return !requireBoolean(operand, expression);
+                    case "Sqrt": {
+                        const result = Math.sqrt(toNumber(operand, expression));
+                        if (!Number.isFinite(result)) runtimeError("La raíz cuadrada requiere un número no negativo", expression);
+                        return result;
+                    }
+                    default:
+                        runtimeError("Operador unario desconocido", expression);
                 }
                 break;
-            case "SINOT":
-                if (ELSA == -1 || ELSA == 0) {
-                    IFE = false;
-                    ELSA = 0;
-                } else if (ELSA == 1) {
-                    if (!getV(stmt.expr)) {
-                        IFE = false;
-                        ELSA = 1;
-                    } else {
-                        ELSA = -1;
+            }
+            case "Logic": {
+                const left = requireBoolean(evaluate(expression.left), expression.left);
+                if (expression.op === "Y") {
+                    return left && requireBoolean(evaluate(expression.right), expression.right);
+                }
+                if (expression.op === "O") {
+                    return left || requireBoolean(evaluate(expression.right), expression.right);
+                }
+                runtimeError("Operador lógico desconocido", expression);
+                break;
+            }
+            case "Binary": {
+                const left = evaluate(expression.left);
+                const right = evaluate(expression.right);
+                switch (expression.op) {
+                    case "Suma":
+                        return left + right;
+                    case "Resta":
+                        return toNumber(left, expression) - toNumber(right, expression);
+                    case "Multi":
+                        return toNumber(left, expression) * toNumber(right, expression);
+                    case "Divi":
+                        if (toNumber(right, expression) === 0) runtimeError("No se puede dividir por cero", expression);
+                        return toNumber(left, expression) / toNumber(right, expression);
+                    case "Modul":
+                        if (toNumber(right, expression) === 0) runtimeError("No se puede calcular el módulo entre cero", expression);
+                        return toNumber(left, expression) % toNumber(right, expression);
+                    case "Pow": {
+                        const result = Math.pow(toNumber(left, expression), toNumber(right, expression));
+                        if (!Number.isFinite(result)) runtimeError("La potencia no produce un número válido", expression);
+                        return result;
+                    }
+                    case "IIGUAL":
+                        return left === right;
+                    case "BIGUAL":
+                        return left !== right;
+                    case "Mayor":
+                        return left > right;
+                    case "MayorI":
+                        return left >= right;
+                    case "Menor":
+                        return left < right;
+                    case "MenorI":
+                        return left <= right;
+                    default:
+                        runtimeError("Operador desconocido", expression);
+                }
+                break;
+            }
+            default:
+                runtimeError("Expresión desconocida", expression);
+        }
+    };
+
+    const toBoolean = (value, statement) => {
+        if (typeof value === "boolean") return value;
+        if (typeof value === "number" && (value === 0 || value === 1)) return value === 1;
+        if (typeof value === "string") {
+            const normalized = value.trim().toLocaleLowerCase();
+            if (["verdadero", "true", "si", "sí", "1"].includes(normalized)) return true;
+            if (["falso", "false", "no", "0", ""].includes(normalized)) return false;
+        }
+        runtimeError("Booleano solo acepta verdadero/falso, sí/no o 1/0", statement);
+    };
+
+    const executeCommand = statement => {
+        switch (statement.name) {
+            case "Decir":
+                output(evaluate(statement.expression));
+                return null;
+            case "Pedir":
+            case "Leer": {
+                const value = input(statement.target);
+                if (value === null) runtimeError("Se canceló la entrada para '" + statement.target + "'", statement);
+                variables.set(statement.target, value);
+                return null;
+            }
+            case "Numero": {
+                const value = toNumber(readVariable(statement.target, statement), statement);
+                variables.set(statement.target, value);
+                return null;
+            }
+            case "Texto":
+                variables.set(statement.target, String(readVariable(statement.target, statement)));
+                return null;
+            case "Booleano":
+                variables.set(statement.target, toBoolean(readVariable(statement.target, statement), statement));
+                return null;
+            case "IR": {
+                if (!labels.has(statement.target)) runtimeError("No existe la etiqueta '" + statement.target + "'", statement);
+                if (returnStack.length >= 1000) runtimeError("Se alcanzó el límite de llamadas IR anidadas", statement);
+                returnStack.push(executionStack.map(frame => ({ ...frame })));
+                executionStack.length = 0;
+                executionStack.push({ statements: program, index: labels.get(statement.target) + 1 });
+                return "jump";
+            }
+            case "RE":
+                if (returnStack.length === 0) runtimeError("RE no tiene una llamada IR pendiente", statement);
+                executionStack.length = 0;
+                executionStack.push(...returnStack.pop());
+                return "jump";
+            case "FIN":
+                return "stop";
+            case "DOC":
+                runtimeError("La instrucción DOC aún no tiene una página de documentación", statement);
+                break;
+            default:
+                runtimeError("Instrucción no implementada: " + statement.name, statement);
+        }
+    };
+
+    const executeStatement = statement => {
+        switch (statement.type) {
+            case "Label":
+                return null;
+            case "Assign":
+                variables.set(statement.name, evaluate(statement.value));
+                return null;
+            case "Command":
+                return executeCommand(statement);
+            case "If": {
+                for (const branch of statement.branches) {
+                    if (requireBoolean(evaluate(branch.condition), branch.condition)) {
+                        if (branch.body.length > 0) executionStack.push({ statements: branch.body, index: 0 });
+                        return null;
                     }
                 }
-                break;
-            case "SINO":
-                if (ELSA == -1 || ELSA == 0) {
-                    IFE = false;
-                    ELSA = 0;
+                if (statement.elseBody && statement.elseBody.length > 0) {
+                    executionStack.push({ statements: statement.elseBody, index: 0 });
                 }
-                break;
-            case "DOC":
-                document.location.assign("./menu.html");
-                break;
-        }
-    }
-
-    const pointerAct = stmt => {
-        pointer[stmt.name] = stmt.line;
-    };
-
-    const unaryGet = stmt => {
-        let oper = stmt.op.type;
-
-        switch (oper) {
-            case "Resta":
-                return -getV(stmt.unary);
-            case "Bang":
-                return !getV(stmt.unary);
-            case "Sqrt":
-                return Math.sqrt(getV(stmt.unary));
+                return null;
+            }
+            default:
+                runtimeError("Instrucción desconocida", statement);
         }
     };
 
-    const unaryAct = stmt => {
-        return unaryGet(stmt)
-    }
-
-    const BinaryGet = (stmt) => {
-        let oper = stmt.op.type;
-
-        switch (oper) {
-            case "Suma":
-                return getV(stmt.left) + getV(stmt.right);
-            case "Resta":
-                return getV(stmt.left) - getV(stmt.right);
-            case "Multi":
-                return getV(stmt.left) * getV(stmt.right);
-            case "Divi":
-                return getV(stmt.left) / getV(stmt.right);
-            case "Modul":
-                return getV(stmt.left) % getV(stmt.right);
-            case "IIGUAL":
-                return getV(stmt.left) == getV(stmt.right);
-            case "BIGUAL":
-                return getV(stmt.left) != getV(stmt.right);
-            case "Mayor":
-                return getV(stmt.left) > getV(stmt.right);
-            case "MayorI":
-                return getV(stmt.left) >= getV(stmt.right);
-            case "Menor":
-                return getV(stmt.left) < getV(stmt.right);
-            case "MenorI":
-                return getV(stmt.left) <= getV(stmt.right);
-            case "Pow":
-                return Math.pow(getV(stmt.left), getV(stmt.right));
-        }
-    }
-
-    const BinaryAct = (stmt) => {
-        return BinaryGet(stmt);
-    }
-
-    const LogicGet = (stmt) => {
-        switch (stmt.op.type) {
-            case "O":
-                return getV(stmt.left) || getV(stmt.right);
-            case "Y":
-                return getV(stmt.left) && getV(stmt.right);
-        }
-    };
-
-    const LogicAct = stmt => {
-        return LogicGet(stmt);
-    }
-
-    const assignAct = (stmt) => {
-        vars[stmt.name] = solve(stmt.value);
-    }
-
-    const primaryAct = (stmt) => {
-        switch (stmt.primary.type) {
-            case "String":
-                return String(stmt.primary.content);
-            case "Number":
-                return Number(stmt.primary.content);
-            case "IDENT":
-                return stmt.primary.content;
-            case "Bool":
-                return Boolean(stmt.primary.content);
-        }
-
-        return null;
-    }
-
-    const primaryGet = (stmt) => {
-        switch (stmt.primary.type) {
-            case "String":
-                return stmt.primary.content;
-            case "Number":
-                return Number(stmt.primary.content);
-            case "IDENT":
-                return vars[stmt.primary.content];
-            case "Bool":
-                return stmt.primary.content == "verdadero" ? true : false;
-        }
-
-        return null;
-    }
-
-    for (let statement = 0; statement < program.length; statement++) {
-        const declar = program[statement];
-
-        if (declar.type == "pointer") {
-            pointer[declar.name] = statement;
-        }
-    }
-
-    for (statement = 0; statement < program.length; statement++) {
-        if (!IFE) {
-            IFE = true;
+    while (executionStack.length > 0) {
+        const frame = executionStack[executionStack.length - 1];
+        if (frame.index >= frame.statements.length) {
+            executionStack.pop();
             continue;
         }
-        const declar = program[statement];
 
-        if (declar.type == "pointer") continue;
-
-        const result = execute(declar);
-        if (result == endStatement) return "Exit in the statement " + statement;
+        const statement = frame.statements[frame.index++];
+        executedStatements++;
+        if (executedStatements > maxExecutedStatements) {
+            runtimeError("El programa superó el límite de 100000 instrucciones", statement);
+        }
+        const signal = executeStatement(statement);
+        if (signal === "stop") return;
     }
 };

@@ -1,246 +1,262 @@
 const parser = tokens => {
-    let count = 0;
-    let statements = [];
+    let current = 0;
+    const statements = [];
 
-    const isEnd = () => {
-        return count + 1 > tokens.length;
-    }
+    const isAtEnd = () => current >= tokens.length;
+    const peek = () => isAtEnd() ? null : tokens[current];
+    const previous = () => current === 0 ? null : tokens[current - 1];
+    const check = type => !isAtEnd() && peek().type === type;
+    const checkInstruction = name => check("INST") && peek().content === name;
 
     const advance = () => {
-        if (!isEnd()) count++;
-        return previus();
-    };
-
-    const peek = () => {
-        return tokens[count];
-    }
-
-    const previus = () => {
-        return tokens[count - 1];
-    }
-
-    const check = type => {
-        if (isEnd()) return false;
-        return peek().type == type;
+        if (!isAtEnd()) current++;
+        return previous();
     };
 
     const match = (...types) => {
-        for (let type of types) {
+        for (const type of types) {
             if (check(type)) {
                 advance();
                 return true;
             }
         }
-
         return false;
     };
 
-    const consume = (type, eMsg) => {
+    const fail = (message, token = peek() || previous() || { line: 1, column: 1 }) => {
+        const error = new SyntaxError(message + " (línea " + token.line + ", columna " + token.column + ")");
+        error.line = token.line;
+        error.column = token.column;
+        throw error;
+    };
+
+    const consume = (type, message) => {
         if (check(type)) return advance();
-        console.error(eMsg);
+        fail(message);
     };
 
-    const primary = () => {
-        if (match("Number")) return previus();
-        if (match("String")) return previus();
-        if (match("IDENT")) return previus();
-        if (match("Bool")) return previus();
-    }
+    const skipNewlines = () => {
+        while (match("NL")) { /* Consume blank lines and expression continuations. */ }
+    };
 
-    const unary = () => {
+    const consumeLineEnd = () => {
+        if (match("NL")) {
+            skipNewlines();
+            return;
+        }
+        if (!isAtEnd()) fail("Se esperaba el final de la línea");
+    };
+
+    const parsePrimary = () => {
+        if (match("Number")) {
+            const token = previous();
+            return { type: "Literal", value: Number(token.content), line: token.line, column: token.column };
+        }
+        if (match("String")) {
+            const token = previous();
+            return { type: "Literal", value: token.content, line: token.line, column: token.column };
+        }
+        if (match("Bool")) {
+            const token = previous();
+            return { type: "Literal", value: token.content === "verdadero", line: token.line, column: token.column };
+        }
+        if (match("IDENT")) {
+            const token = previous();
+            return { type: "Variable", name: token.content, line: token.line, column: token.column };
+        }
+        if (match("LParen")) {
+            const open = previous();
+            skipNewlines();
+            const expression = parseOr();
+            skipNewlines();
+            consume("RParen", "Falta cerrar el paréntesis");
+            return expression || fail("La expresión entre paréntesis está vacía", open);
+        }
+        fail("Se esperaba un número, texto, booleano, variable o paréntesis");
+    };
+
+    const parsePower = () => {
+        const left = parsePrimary();
+        if (!match("Pow")) return left;
+        const operator = previous();
+        const right = parseUnary();
+        return { type: "Binary", op: operator.type, left, right, line: operator.line, column: operator.column };
+    };
+
+    const parseUnary = () => {
         if (match("Resta", "Bang", "Sqrt")) {
-            return {
-                type: "unary",
-                op: previus(),
-                unary: unary()
-            };
+            const operator = previous();
+            const operand = parseUnary();
+            return { type: "Unary", op: operator.type, operand, line: operator.line, column: operator.column };
         }
+        return parsePower();
+    };
 
-        return {
-            type: "primary",
-            primary: primary()
-        };
-    }
-
-    const powers = () => {
-        let expr = unary();
-
-        while (match("Pow")) {
-            let op = previus();
-            let right = unary();
-            expr = {
-                type: "Binary",
-                op,
-                left: expr,
-                right
-            };
-        }
-
-        return expr;
-    }
-
-    const factor = () => {
-        let expr = powers();
-
+    const parseFactor = () => {
+        let expression = parseUnary();
         while (match("Multi", "Divi", "Modul")) {
-            let op = previus();
-            let right = powers();
-            expr = {
-                type: "Binary",
-                op,
-                left: expr,
-                right
-            };
+            const operator = previous();
+            const right = parseUnary();
+            expression = { type: "Binary", op: operator.type, left: expression, right, line: operator.line, column: operator.column };
         }
+        return expression;
+    };
 
-        return expr;
-    }
-
-    const term = () => {
-        let expr = factor();
-
+    const parseTerm = () => {
+        let expression = parseFactor();
         while (match("Suma", "Resta")) {
-            let op = previus();
-            let right = factor();
-            expr = {
-                type: "Binary",
-                op,
-                left: expr,
-                right
-            }
+            const operator = previous();
+            const right = parseFactor();
+            expression = { type: "Binary", op: operator.type, left: expression, right, line: operator.line, column: operator.column };
         }
-
-        return expr;
+        return expression;
     };
 
-    const comparison = () => {
-        let expr = term();
-
+    const parseComparison = () => {
+        let expression = parseTerm();
         while (match("Mayor", "MayorI", "Menor", "MenorI")) {
-            let op = previus();
-            let right = term();
-            expr = {
-                type: "Binary",
-                op,
-                left: expr,
-                right
-            };
+            const operator = previous();
+            const right = parseTerm();
+            expression = { type: "Binary", op: operator.type, left: expression, right, line: operator.line, column: operator.column };
         }
+        return expression;
+    };
 
-        return expr;
-    }
-
-    const equality = () => {
-        let expr = comparison();
-
+    const parseEquality = () => {
+        let expression = parseComparison();
         while (match("IIGUAL", "BIGUAL")) {
-            let op = previus();
-            let right = comparison();
-            expr = {
-                type: "Binary",
-                op,
-                left: expr,
-                right
-            };
+            const operator = previous();
+            const right = parseComparison();
+            expression = { type: "Binary", op: operator.type, left: expression, right, line: operator.line, column: operator.column };
         }
-
-        return expr;
+        return expression;
     };
 
-    const and = () => {
-        let expr = equality();
-
+    const parseAnd = () => {
+        let expression = parseEquality();
         while (match("Y")) {
-            let op = previus();
-            let right = equality();
-            expr = {
-                type: "Logic",
-                op,
-                left: expr,
-                right
-            };
+            const operator = previous();
+            const right = parseEquality();
+            expression = { type: "Logic", op: operator.type, left: expression, right, line: operator.line, column: operator.column };
         }
-
-        return expr;
+        return expression;
     };
 
-    const or = () => {
-        let expr = and();
-
+    const parseOr = () => {
+        let expression = parseAnd();
         while (match("O")) {
-            let op = previus();
-            let right = and();
-            expr = {
-                type: "Logic",
-                op,
-                left: expr,
-                right
-            };
+            const operator = previous();
+            const right = parseAnd();
+            expression = { type: "Logic", op: operator.type, left: expression, right, line: operator.line, column: operator.column };
         }
-
-        return expr;
+        return expression;
     };
 
-    const expression = (name) => {
-        const expr = or();
+    const parseExpression = () => parseOr();
 
-        if (match("IGUAL")) {
-            let op = previus();
-            let value = expression();
+    const parseBlock = stopInstructions => {
+        const body = [];
+        skipNewlines();
+        while (!isAtEnd() && !(check("INST") && stopInstructions.has(peek().content))) {
+            body.push(parseStatement(true));
+            skipNewlines();
+        }
+        return body;
+    };
 
-            if (name.type == "IDENT") {
-                consume("NL", "Falta un salto de linea");
-                return {
-                    type: "assign",
-                    name: name.content,
-                    value
-                };
-            }
-            console.error("No se puede");
+    const parseIf = start => {
+        const branches = [];
+
+        const condition = parseExpression();
+        consumeLineEnd();
+        branches.push({
+            condition,
+            body: parseBlock(new Set(["SINOT", "SINO", "FIN"]))
+        });
+
+        while (checkInstruction("SINOT")) {
+            advance();
+            const branchCondition = parseExpression();
+            consumeLineEnd();
+            branches.push({
+                condition: branchCondition,
+                body: parseBlock(new Set(["SINOT", "SINO", "FIN"]))
+            });
         }
 
-        if (match("PP")) {
-            consume("NL", "Se esperaba un salto de linea");
+        let elseBody = null;
+        if (checkInstruction("SINO")) {
+            advance();
+            consumeLineEnd();
+            elseBody = parseBlock(new Set(["FIN"]));
+        }
+
+        if (!checkInstruction("FIN")) fail("Falta FIN para cerrar el bloque SI", start);
+        advance();
+        consumeLineEnd();
+        return { type: "If", branches, elseBody, line: start.line, column: start.column };
+    };
+
+    const parseCommand = () => {
+        const instruction = advance();
+        const name = instruction.content;
+
+        if (name === "SI") return parseIf(instruction);
+        if (name === "SINO" || name === "SINOT") {
+            fail(name + " solo se permite dentro de un bloque SI", instruction);
+        }
+
+        if (name === "FIN" || name === "RE" || name === "DOC") {
+            consumeLineEnd();
+            return { type: "Command", name, line: instruction.line, column: instruction.column };
+        }
+
+        if (name === "Pedir" || name === "Leer" || name === "Numero" || name === "Texto" || name === "Booleano" || name === "IR") {
+            const target = consume("IDENT", "La instrucción " + name + " requiere un nombre");
+            consumeLineEnd();
             return {
-                type: "pointer",
-                name: name.content,
-                line: name.line
+                type: "Command",
+                name,
+                target: target.content,
+                line: instruction.line,
+                column: instruction.column
             };
         }
 
-        return expr;
+        if (name === "Decir") {
+            const expression = parseExpression();
+            consumeLineEnd();
+            return { type: "Command", name, expression, line: instruction.line, column: instruction.column };
+        }
+
+        fail("Instrucción no implementada: " + name, instruction);
     };
 
-    const assign = () => {
-        const name = previus();
+    const parseStatement = insideBlock => {
+        if (check("INST")) return parseCommand();
 
-        return expression(name);
+        if (match("IDENT")) {
+            const name = previous();
+            if (match("PP")) {
+                if (insideBlock) fail("Las etiquetas solo se permiten fuera de bloques SI", name);
+                consumeLineEnd();
+                return { type: "Label", name: name.content, line: name.line, column: name.column };
+            }
+            if (match("IGUAL")) {
+                const value = parseExpression();
+                consumeLineEnd();
+                return { type: "Assign", name: name.content, value, line: name.line, column: name.column };
+            }
+            fail("Se esperaba '=' para asignar o ':' para declarar una etiqueta", name);
+        }
+
+        fail("Token inesperado al inicio de una instrucción");
     };
 
-    const order = () => {
-        let instruc = previus();
-
-        let expr = expression();
-        consume("NL", "Todo bien?");
-
-        return {
-            type: "Order",
-            instruc,
-            expr
-        };
-    };
-
-    const declaration = () => {
-        if (match("INST")) return order();
-        if (match("IDENT")) return assign();
-        advance()
-        console.error("Systaxis Error")
+    skipNewlines();
+    while (!isAtEnd()) {
+        statements.push(parseStatement(false));
+        skipNewlines();
     }
-
-    while (!isEnd()) {
-        statements.push(declaration());
-    }
-
-
     return statements;
 };

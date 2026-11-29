@@ -1,61 +1,73 @@
 <!DOCTYPE html>
-<html lang="en">
-
+<html lang="es">
     <head>
         <meta charset="UTF-8">
-        <meta http-equiv="X-UA-Compatible" content="IE=Edge">
         <meta name="viewport" content="width=device-width, initial-scale=1">
+        <meta name="description" content="Escribe y ejecuta programas en pseudocódigo en español.">
 
-        <title>Interpretador de Pseudocodigo en ¡Español!</title>
-
-        <meta property="og:title" content="Interpretador de Pseudocodigo en ¡Español!">
-        <meta property="og:description" content="Crea, ejecuta programas. Facil de entender, y completamente funcional!">
+        <title>Intérprete de pseudocódigo en español</title>
+        <meta property="og:title" content="Intérprete de pseudocódigo en español">
+        <meta property="og:description" content="Escribe y ejecuta programas sencillos en pseudocódigo.">
         <meta property="og:image" content="https://pseudocodigo.surge.sh/portada.png">
 
-
-        <!--Code Input Library-->
+        <link rel="stylesheet" href="code-input.min.css">
+        <link rel="stylesheet" href="style.css">
         <script src="code-input.min.js"></script>
         <script src="indent.min.js"></script>
-
-        <link rel="stylesheet" href="code-input.min.css">
-
         <script src="main.js"></script>
-        <!-- Custom Styles -->
-        <link rel="stylesheet" href="style.css">
     </head>
 
     <body>
-        <!-- HTML -->
-        <noscript>Esta web es un interpreter de un lenguaje de programacion, para su correcto funcionamiento, es necesario habilitar javascript.</noscript>
-        <div class="container">
-            <code-input id="code" template='syntax-highlighted'>
-            <textarea data-code-input-fallback>Calculator:
-    Decir "Dame un numero"
+        <noscript>Este intérprete necesita JavaScript para funcionar. Actívalo en tu navegador.</noscript>
+        <main class="container">
+            <section class="editor-panel" aria-labelledby="editor-heading">
+                <h1 id="editor-heading">Intérprete de pseudocódigo</h1>
+                <label class="visually-hidden" for="code">Código del programa</label>
+                <code-input id="code" aria-label="Código del programa" template="syntax-highlighted">
+                    <textarea data-code-input-fallback>Inicio:
+    IR Calculator
+    Decir "Adiós"
+    FIN
+
+Calculator:
+    Decir "Dame un número"
     Pedir n1
     Numero n1
-    Decir "Dame otro numero"
+    Decir "Dame otro número"
     Pedir n2
     Numero n2
-    Decir "¿Qué quieres hacerles? Sumarlos(pon +), restarlos(pon -), multiplicarlos(pon x) o dividirlos(pon /)"
+    Decir "¿Qué operación quieres hacer? Usa +, -, x o /."
     Pedir oper
     SI oper == "+"
-    result = n1 + n2
-    SI oper == "-"
-    result = n1 - n2
-    SI oper == "x"
-    result = n1 * n2
-    SI oper == "/"
-    result = n1 / n2
-    Decir "El resultado es: " + result
-    Decir "¿Quieres hacer otra operación?(y/n)"
+        Decir "El resultado es: " + (n1 + n2)
+    SINOT oper == "-"
+        Decir "El resultado es: " + (n1 - n2)
+    SINOT oper == "x"
+        Decir "El resultado es: " + (n1 * n2)
+    SINOT oper == "/"
+        Decir "El resultado es: " + (n1 / n2)
+    SINO
+        Decir "Operación no reconocida."
+    FIN
+    Decir "¿Quieres hacer otra operación? (y/n)"
     Pedir confirm
     SI confirm == "y"
-    IR Calculator
-    Decir "Adios"</textarea>
+        IR Calculator
+    FIN
+    RE</textarea>
                 </code-input>
-            <button class="button" id="execute">Execute</button>
-        </div>
-        <!-- Project -->
+                <button class="button" id="execute" type="button">Ejecutar</button>
+            </section>
+
+            <section class="console" aria-labelledby="console-heading">
+                <div class="console-header">
+                    <h2 id="console-heading">Salida</h2>
+                    <button class="button button--secondary" id="clear-output" type="button">Limpiar salida</button>
+                </div>
+                <div id="output" class="output" role="log" aria-live="polite" aria-relevant="additions text"></div>
+            </section>
+        </main>
+
         <script src="scanner.js"></script>
         <script src="parser.js"></script>
         <script src="interpreter.js"></script>

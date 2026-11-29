@@ -1,84 +1,66 @@
-// Función para guardar el contenido del textarea en una cookie
-function guardarTextoEnCookie() {
-    var textarea = document.querySelector('code-input');
-    var texto = textarea.value;
+const EDITOR_STORAGE_KEY = "pseudocodigo.editor.v1";
 
-    // Guardar el texto en una cookie con una duración de 1 día
-    document.cookie = "miCookie=" + encodeURIComponent(texto) + "; expires=" + obtenerFechaExpiracion(10);
-}
+const guardarTextoEnAlmacenamiento = () => {
+    const editor = document.querySelector("code-input");
+    if (!editor) return;
 
-// Función para cargar el contenido de la cookie en el textarea
-function cargarTextoDesdeCookie() {
-    var cookie = obtenerCookie("miCookie");
-    if (cookie) {
-        var textarea = document.querySelector('code-input');
-        textarea.value = decodeURIComponent(cookie);
+    try {
+        window.localStorage.setItem(EDITOR_STORAGE_KEY, editor.value);
+    } catch (error) {
+        // El navegador puede bloquear el almacenamiento local.
     }
-}
+};
 
-// Función para obtener la fecha de expiración de una cookie en días
-function obtenerFechaExpiracion(dias) {
-    var fecha = new Date();
-    fecha.setDate(fecha.getDate() + dias);
-    return fecha.toUTCString();
-}
+const cargarTextoDesdeAlmacenamiento = () => {
+    const editor = document.querySelector("code-input");
+    if (!editor) return;
 
-/**
- * Función para obtener el valor de una cookie por su nombre
- * @param {string} ?nombre - El nombre de la cookie.
- */
-function obtenerCookie(nombre) {
-    var cookies = document.cookie.split(';');
-    for (var i = 0; i < cookies.length; i++) {
-        var cookie = cookies[i].trim();
-        if (cookie.indexOf(nombre + "=") === 0) {
-            return cookie.substring(nombre.length + 1);
+    try {
+        const source = window.localStorage.getItem(EDITOR_STORAGE_KEY);
+        if (source !== null) editor.value = source;
+    } catch (error) {
+        // El editor sigue siendo usable aunque el almacenamiento esté bloqueado.
+    }
+};
+
+const resaltarCodigo = resultElement => {
+    const source = resultElement.textContent;
+    const tokenPattern = /\x60(?:\\.|[^\x60\\])*\x60|"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'|\b(?:Booleano|Decir|DOC|FIN|IR|Leer|Numero|Pedir|RE|SI|SINO|SINOT|Texto)\b|\b(?:verdadero|falso|y|o)\b|\b\d+(?:\.\d+)?\b|==|!=|<=|>=|[+\-*/%^√=<>:!]/gu;
+    const fragment = document.createDocumentFragment();
+    let lastIndex = 0;
+
+    for (const match of source.matchAll(tokenPattern)) {
+        const token = match[0];
+        const index = match.index;
+        fragment.append(document.createTextNode(source.slice(lastIndex, index)));
+
+        const highlighted = document.createElement("strong");
+        highlighted.textContent = token;
+        if (/^["'\x60]/.test(token)) {
+            highlighted.style.color = "#e2b23a";
+        } else if (/^(Booleano|Decir|DOC|FIN|IR|Leer|Numero|Pedir|RE|SI|SINO|SINOT|Texto|verdadero|falso|y|o)$/.test(token)) {
+            highlighted.style.color = "#337dff";
+        } else if (/^\d/.test(token)) {
+            highlighted.style.color = "#ffdb1a";
+        } else {
+            highlighted.style.color = "#988f81";
         }
+        fragment.append(highlighted);
+        lastIndex = index + token.length;
     }
-    return null;
-}
 
-codeInput.registerTemplate("syntax-highlighted",
+    fragment.append(document.createTextNode(source.slice(lastIndex)));
+    resultElement.replaceChildren(fragment);
+};
+
+codeInput.registerTemplate(
+    "syntax-highlighted",
     new codeInput.Template(
-        function(result_element) {
-            result_element.innerHTML = result_element.innerHTML.replace(
-                /(Decir|Pedir|Numero|SI|IR|^.*:|"[^"]*"|\w+|=|-|\+|\*|\/)/g,
-                ch => {
-                    if (/^[a-zA-Z]*:$/.test(ch)) {
-                        const ch_ = ch.substring(0, ch.length - 1);
-                        return `<strong style='color: #ff1a1a;'>${ch_}</strong><strong style='color: #988f81;'>:</strong>`
-                    }
-
-                    let color = '#ffdb1a';
-                    if (/^"[^"]*"$/.test(ch)) {
-                        color = '#e2b23a'
-                        // } else if (/ +/.test(ch)) {
-                        //     return `<strong style='color: #33333333'>${ch.replaceAll(' ', '.')}</strong>`
-                    } else {
-                        switch (ch) {
-                            case 'Decir': case 'Pedir': case 'Numero': case 'SI': case 'IR': color = '#337dff'; break;
-                            case '+': case '-': case '/': case '*': case '=': color = '#988f81'; break;
-                            case '\n': return '\n';
-                        }
-                    }
-                    return `<strong style='color: ${color};'>${ch}</strong>`
-                });
-        },
-
-        true, /* Optional - Is the `pre` element styled as well as the `code` element?
-                           * Changing this to false uses the code element as the scrollable one rather
-                           * than the pre element */
-
-        true, /* Optional - This is used for editing code - setting this to true sets the `code`
-                           * element's class to `language-<the code-input's lang attribute>` */
-
-        false /* Optional - Setting this to true passes the `<code-input>` element as a second
-                           * argument to the highlight function to be used for getting data- attribute values
-                           * and using the DOM for the code-input */,
-
+        resaltarCodigo,
+        true,
+        true,
+        false,
         [
-            // You can add or remove plugins in this list from https://code-input-js.org/plugins.
-            // All plugins used must be imported above.
             new codeInput.plugins.Indent(
                 true,
                 4,
@@ -89,6 +71,8 @@ codeInput.registerTemplate("syntax-highlighted",
     )
 );
 
-window.onload = () => {
-    cargarTextoDesdeCookie();
-};
+window.addEventListener("DOMContentLoaded", () => {
+    cargarTextoDesdeAlmacenamiento();
+    const editor = document.querySelector("code-input");
+    if (editor) editor.addEventListener("input", guardarTextoEnAlmacenamiento);
+});
