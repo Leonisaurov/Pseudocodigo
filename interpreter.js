@@ -16,6 +16,7 @@ const interpreter = async (program, io = {}) => {
     const output = typeof io.output === "function" ? io.output : value => console.log(value);
     const input = typeof io.input === "function" ? io.input : null;
     const onStep = typeof io.onStep === "function" ? io.onStep : null;
+    const documentation = typeof io.documentation === "function" ? io.documentation : null;
     const signal = io.signal ?? null;
     const emitOutput = signal ? value => output(value, signal) : output;
     const yieldExecution = typeof io.yieldExecution === "function"
@@ -288,8 +289,8 @@ const interpreter = async (program, io = {}) => {
             case "FIN":
                 return stopProgram;
             case "DOC":
-                runtimeError("La instrucción DOC aún no tiene una página de documentación", statement);
-                break;
+                if (!documentation) runtimeError("No se configuró una acción para abrir la documentación", statement);
+                return documentation(statement, signal);
             default:
                 runtimeError("Instrucción no implementada: " + statement.name, statement);
         }
@@ -364,7 +365,8 @@ const interpreter = async (program, io = {}) => {
         }
         const result = executeStatement(statement);
         if (result === stopProgram) return;
-        if (statement.type === "Command" && statement.name === "Decir" && result && typeof result.then === "function") {
+        if (statement.type === "Command" && (statement.name === "Decir" || statement.name === "DOC") &&
+            result && typeof result.then === "function") {
             if (signal) await awaitWithAbort(result, statement);
             else await result;
         }

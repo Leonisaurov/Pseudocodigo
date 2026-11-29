@@ -49,6 +49,7 @@ const inicializarApariencia = () => {
 };
 
 const EDITOR_STORAGE_KEY = "pseudocodigo.editor.v1";
+const PROJECT_STORE_GUARD_KEY = "pseudocodigo.projects.v1";
 const MAX_HIGHLIGHTED_SOURCE_LENGTH = 50000;
 const HIGHLIGHT_PATTERN = /\x60(?:\\.|[^\x60\\])*\x60|"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'|\b(?:Booleano|Decir|DOC|FIN|IR|Leer|Numero|Pedir|RE|SI|SINO|SINOT|Texto)\b|\b(?:verdadero|falso|y|o)\b|\b\d+(?:\.\d+)?\b|==|!=|<=|>=|[+\-*/%^√=<>:!]|&/gu;
 const HTML_ESCAPE_PATTERN = /[&<>"']/g;
@@ -65,6 +66,7 @@ const HIGHLIGHT_KEYWORDS = new Set([
 ]);
 const AUTOCOMPLETE_COMMANDS = [
     { label: "Decir", detail: "Escribe un valor en la salida", insert: "Decir " },
+    { label: "DOC", detail: "Abre la documentación", insert: "DOC" },
     { label: "Pedir", detail: "Solicita un valor al usuario", insert: "Pedir " },
     { label: "Leer", detail: "Lee un valor del usuario", insert: "Leer " },
     { label: "Numero", detail: "Convierte una variable a número", insert: "Numero " },
@@ -126,7 +128,9 @@ const guardarTextoEnAlmacenamiento = () => {
     if (!editor) return;
 
     try {
-        window.localStorage.setItem(EDITOR_STORAGE_KEY, editor.value);
+        if (window.localStorage.getItem(PROJECT_STORE_GUARD_KEY) === null) {
+            window.localStorage.setItem(EDITOR_STORAGE_KEY, editor.value);
+        }
     } catch (error) {
         // El navegador puede bloquear el almacenamiento local.
     }

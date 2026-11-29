@@ -379,6 +379,7 @@ h2 {
 }
 
 code-input {
+    position: relative;
     display: grid;
     width: 100%;
     margin: 0;
@@ -510,7 +511,20 @@ code-input textarea[data-code-input-fallback] {
 }
 
 .output-line--error {
+    display: block;
+    width: 100%;
+    min-height: 0;
+    padding: 0.15rem 0.35rem;
+    border: 0;
+    border-radius: 0.25rem;
+    background: transparent;
     color: var(--error);
+    font: inherit;
+    text-align: left;
+}
+
+.output-line--error:hover {
+    background: var(--surface-alt);
 }
 
 .output-notice {
@@ -657,6 +671,226 @@ code-input textarea[data-code-input-fallback] {
     text-decoration: underline dotted var(--error);
     text-decoration-thickness: 2px;
     text-underline-offset: 3px;
+}
+
+code-input.debug-gutter-active {
+    --padding-left: 3.25rem;
+}
+
+.debug-gutter {
+    position: absolute;
+    z-index: 4;
+    top: 0;
+    bottom: 0;
+    left: 0;
+    width: 3rem;
+    overflow: hidden;
+    border-right: 1px solid var(--border);
+    background: var(--surface);
+    user-select: none;
+    cursor: pointer;
+}
+
+.debug-gutter-line {
+    position: absolute;
+    right: 0;
+    left: 0;
+    display: grid;
+    min-height: 0;
+    place-items: center;
+    padding: 0;
+    border: 0;
+    border-radius: 0;
+    background: transparent;
+    color: var(--muted);
+    font: 0.68rem/1 ui-monospace, SFMono-Regular, Consolas, monospace;
+    cursor: pointer;
+}
+
+.debug-gutter-line:hover {
+    background: var(--surface-alt);
+    color: var(--text);
+}
+
+.debug-gutter-line.is-breakpoint {
+    color: var(--error);
+    font-weight: 700;
+}
+
+.debug-gutter-line.is-current {
+    color: var(--accent);
+    font-weight: 700;
+}
+
+.utility-dialog,
+.documentation-dialog {
+    color: var(--text);
+    border: 1px solid var(--border-strong);
+    border-radius: 0.65rem;
+    background: var(--surface);
+    box-shadow: 0 1rem 3rem var(--shadow);
+}
+
+.utility-dialog:not([open]),
+.documentation-dialog:not([open]) {
+    display: none;
+}
+
+.utility-dialog::backdrop,
+.documentation-dialog::backdrop {
+    background: #0009;
+    backdrop-filter: blur(2px);
+}
+
+.utility-dialog[open] {
+    display: grid;
+    grid-template-rows: auto auto auto auto minmax(0, 1fr) auto auto;
+    gap: 0.85rem;
+    width: min(34rem, calc(100vw - 2rem));
+    max-height: calc(100dvh - 2rem);
+    margin: auto;
+    padding: 1rem;
+    overflow: hidden;
+}
+
+.dialog-header,
+.documentation-actions,
+.project-picker-row,
+.project-file-actions {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem;
+}
+
+.dialog-header h2,
+.example-picker h3 {
+    margin: 0;
+}
+
+.dialog-header p {
+    margin: 0.25rem 0 0;
+    color: var(--muted);
+    font-size: 0.82rem;
+}
+
+.dialog-close {
+    width: 2.2rem;
+    min-width: 2.2rem;
+    padding: 0;
+    font-size: 1.2rem;
+}
+
+.project-picker,
+.project-name-form {
+    display: grid;
+    min-width: 0;
+    gap: 0.35rem;
+    color: var(--muted);
+    font-size: 0.82rem;
+}
+
+.project-picker-row select,
+.project-name-form input {
+    min-width: 0;
+    min-height: 38px;
+    flex: 1;
+    padding: 0.4rem 0.55rem;
+    border: 1px solid var(--border-strong);
+    border-radius: 0.35rem;
+    background: var(--input-bg);
+    color: var(--text);
+    font: inherit;
+}
+
+.project-file-actions {
+    justify-content: flex-start;
+    flex-wrap: wrap;
+}
+
+.project-file-actions button,
+.project-picker-row button {
+    min-height: 36px;
+    padding: 0.35rem 0.55rem;
+}
+
+.example-picker {
+    display: grid;
+    min-height: 0;
+    gap: 0.45rem;
+}
+
+.example-picker h3 {
+    font-size: 0.95rem;
+}
+
+.example-list {
+    display: grid;
+    min-height: 0;
+    gap: 0.4rem;
+    overflow: auto;
+}
+
+.example-card {
+    display: grid;
+    min-height: 0;
+    gap: 0.1rem;
+    padding: 0.55rem 0.7rem;
+    border: 1px solid var(--border);
+    background: var(--surface-alt);
+    color: var(--text);
+    text-align: left;
+}
+
+.example-card strong {
+    color: var(--accent);
+    font-size: 0.85rem;
+}
+
+.example-card span {
+    color: var(--muted);
+    font-size: 0.78rem;
+    font-weight: 400;
+}
+
+.example-card:hover {
+    background: var(--hover);
+}
+
+.dialog-hint,
+.dialog-status {
+    margin: 0;
+    color: var(--muted);
+    font-size: 0.8rem;
+}
+
+.documentation-link {
+    color: var(--accent);
+    font-size: 0.82rem;
+}
+
+.documentation-dialog[open] {
+    display: flex;
+    width: min(64rem, calc(100vw - 2rem));
+    height: min(50rem, calc(100dvh - 2rem));
+    flex-direction: column;
+    gap: 0.5rem;
+    margin: auto;
+    padding: 0.85rem;
+    overflow: hidden;
+}
+
+.documentation-dialog .dialog-header {
+    flex: 0 0 auto;
+}
+
+.documentation-dialog iframe {
+    width: 100%;
+    min-height: 0;
+    flex: 1;
+    border: 0;
+    border-radius: 0.35rem;
+    background: var(--page-bg);
 }
 
 .program-input[hidden] {

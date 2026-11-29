@@ -20,7 +20,11 @@ El control de sol abre un selector compacto con los temas Grafito, Catppuccin Mo
 
 ## Consola y depurador
 
-El editor ocupa la ventana completa, con Ejecutar al pie y los accesos a Consola y Depurar junto al selector de tema. Ejecutar abre la consola flotante; puedes ocultarla con × o Esc y volver a abrirla desde el icono de Consola. Depurar inicia el programa pausado en la primera instrucción. Paso ejecuta una instrucción, Continuar reanuda hasta el siguiente punto de interrupción y Pausar detiene en la próxima instrucción. Añade puntos por número de línea para detenerte en lugares concretos e inspecciona las variables mientras avanzas. Detener cancela la ejecución actual.
+El editor ocupa la ventana completa, con Ejecutar al pie y los accesos a Proyectos, Consola y Depurar junto al selector de tema. Ejecutar abre la consola flotante; puedes ocultarla con × o Esc y volver a abrirla desde el icono de Consola. Depurar inicia el programa pausado en la primera instrucción. Paso ejecuta una instrucción, Continuar reanuda hasta el siguiente punto de interrupción y Pausar detiene en la próxima instrucción. Pulsa el margen izquierdo para alternar puntos de interrupción o añádelos por número de línea. Inspecciona las variables mientras avanzas y pulsa un error para volver a su ubicación en el código. Detener cancela la ejecución actual.
+
+Proyectos crea, cambia de nombre, elimina y guarda programas en el navegador. Puedes importar archivos `.pseudo` o `.txt`, exportar el actual y cargar cualquiera de los ejemplos incluidos. Los proyectos son locales a cada navegador; exporta una copia si quieres moverlos a otro dispositivo.
+
+`DOC` abre la documentación integrada y pausa el programa hasta que cierres el panel. También puedes abrir la guía completa desde el menú de Proyectos.
 
 ## Ejemplos
 
@@ -34,13 +38,17 @@ La carpeta `examples` contiene programas ejecutables para distintos recorridos:
 
 ## Pruebas
 
-Las pruebas usan el ejecutor integrado de Node.js y no requieren dependencias externas:
+Las pruebas del lenguaje usan el ejecutor integrado de Node.js:
 
     npm test
 
+Las pruebas de interfaz usan Playwright. Instala las dependencias y su navegador una vez con `npm install` y `npx playwright install chromium`, y ejecútalas con:
+
+    npm run test:ui
+
 ## API JavaScript
 
-El flujo básico es `scanner(código)`, `parser(tokens)` y `await interpreter(programa, opciones)`. `opciones.input(nombre, signal)` puede devolver texto o `null`; `null` cancela la entrada y `""` es una respuesta vacía válida. `output(valor, signal)` y `yieldExecution(signal)` aceptan callbacks síncronos o asíncronos. El callback opcional `onStep(instrucción, variables, signal)` se ejecuta antes de cada instrucción y puede devolver una promesa para pausar la ejecución. `variables` es el `Map` vivo del estado actual. Un `AbortSignal` opcional en `opciones.signal` permite cancelar la ejecución, incluso mientras espera esos callbacks; la promesa termina con un error llamado `AbortError`. Los errores lanzados o rechazados por los callbacks se propagan. Si el programa pide entrada y no se configuró `input`, el intérprete devuelve un error claro.
+El flujo básico es `scanner(código)`, `parser(tokens)` y `await interpreter(programa, opciones)`. `opciones.input(nombre, signal)` puede devolver texto o `null`; `null` cancela la entrada y `""` es una respuesta vacía válida. `output(valor, signal)` y `yieldExecution(signal)` aceptan callbacks síncronos o asíncronos. `documentation(instrucción, signal)` conecta `DOC` con una vista de ayuda. El callback opcional `onStep(instrucción, variables, signal)` se ejecuta antes de cada instrucción y puede devolver una promesa para pausar la ejecución. `variables` es el `Map` vivo del estado actual. Un `AbortSignal` opcional en `opciones.signal` permite cancelar la ejecución, incluso mientras espera esos callbacks; la promesa termina con un error llamado `AbortError`. Los errores lanzados o rechazados por los callbacks se propagan. Si el programa pide entrada y no se configuró `input`, el intérprete devuelve un error claro.
 
 ## Sintaxis
 
@@ -101,6 +109,6 @@ Las etiquetas no pueden declararse dentro de un bloque SI. Las referencias a eti
 
 ## Limitaciones
 
-DOC está reservado y muestra un error porque el proyecto todavía no tiene una página de documentación integrada. Pedir y Leer solicitan la entrada en el panel del intérprete. La ejecución se detiene con un error tras 100000 instrucciones para evitar bucles infinitos. Los cálculos que no producen un número finito generan un error; el anidamiento de expresiones, bloques SI e interpolaciones se limita a 128 niveles para evitar desbordamientos de pila.
+Pedir y Leer solicitan la entrada en el panel del intérprete. La ejecución se detiene con un error tras 100000 instrucciones para evitar bucles infinitos. Los cálculos que no producen un número finito generan un error; el anidamiento de expresiones, bloques SI e interpolaciones se limita a 128 niveles para evitar desbordamientos de pila.
 
 Para mantener el editor fluido, el resaltado detallado se desactiva en documentos de más de 50000 caracteres. La consola conserva las últimas 10000 líneas y avisa cuando omite las anteriores.

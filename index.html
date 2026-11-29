@@ -24,6 +24,9 @@
                 <header class="editor-header">
                     <h1 id="editor-heading">Intérprete de pseudocódigo</h1>
                     <div class="editor-tools">
+                        <button class="header-tool" id="projects" type="button" aria-label="Proyectos y ejemplos" title="Proyectos y ejemplos">
+                            <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M3 6.5h7l2 2h9v10H3zM3 6.5V5h7l2 1.5"></path></svg>
+                        </button>
                         <button class="header-tool" id="open-console" type="button" aria-label="Consola" title="Consola" aria-expanded="false" aria-controls="console">
                             <svg aria-hidden="true" viewBox="0 0 24 24"><path d="m5 7 5 5-5 5m7 2h7"></path></svg>
                         </button>
@@ -135,9 +138,59 @@ Calculator:
             </section>
         </main>
 
+        <dialog class="utility-dialog project-dialog" id="projects-dialog" aria-labelledby="projects-heading">
+            <header class="dialog-header">
+                <div>
+                    <h2 id="projects-heading">Proyectos</h2>
+                    <p>Se guardan en este navegador.</p>
+                </div>
+                <button class="button--secondary dialog-close" id="close-projects" type="button" aria-label="Cerrar proyectos">×</button>
+            </header>
+            <div class="project-picker">
+                <label for="project-select">Proyecto actual</label>
+                <div class="project-picker-row">
+                    <select id="project-select"></select>
+                    <button class="button--secondary" id="new-project" type="button">Nuevo</button>
+                </div>
+            </div>
+            <form class="project-name-form" id="project-name-form">
+                <label for="project-name">Nombre</label>
+                <div class="project-picker-row">
+                    <input id="project-name" maxlength="60" required>
+                    <button class="button--secondary" type="submit">Renombrar</button>
+                </div>
+            </form>
+            <div class="project-file-actions">
+                <button class="button--secondary" id="export-project" type="button">Exportar .pseudo</button>
+                <button class="button--secondary" id="import-project" type="button">Importar archivo</button>
+                <button class="button--secondary" id="delete-project" type="button">Eliminar</button>
+                <input id="import-project-file" type="file" accept=".pseudo,.txt,text/plain" hidden>
+            </div>
+            <section class="example-picker" aria-labelledby="examples-heading">
+                <h3 id="examples-heading">Ejemplos</h3>
+                <div id="example-list" class="example-list" aria-live="polite">
+                    <span class="dialog-hint">Cargando ejemplos…</span>
+                </div>
+            </section>
+            <p class="dialog-status" id="project-status" role="status" aria-live="polite"></p>
+            <a class="documentation-link" href="documentation.html" target="_blank" rel="noopener">Abrir documentación completa ↗</a>
+        </dialog>
+
+        <dialog class="documentation-dialog" id="documentation-dialog" aria-labelledby="documentation-heading">
+            <header class="dialog-header">
+                <h2 id="documentation-heading">Documentación</h2>
+                <div class="documentation-actions">
+                    <a class="button button--secondary" href="documentation.html" target="_blank" rel="noopener">Abrir página</a>
+                    <button class="button--secondary dialog-close" id="close-documentation" type="button" aria-label="Cerrar documentación">×</button>
+                </div>
+            </header>
+            <iframe src="documentation.html" title="Documentación del pseudolenguaje"></iframe>
+        </dialog>
+
         <script src="scanner.js"></script>
         <script src="parser.js"></script>
         <script src="interpreter.js"></script>
         <script src="reader.js"></script>
+        <script src="projects.js"></script>
     </body>
 </html>

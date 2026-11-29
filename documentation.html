@@ -1,0 +1,106 @@
+<!doctype html>
+<html lang="es">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="description" content="Guía del lenguaje de pseudocódigo: instrucciones, expresiones, ejemplos y depurador.">
+    <title>Documentación · Pseudocódigo</title>
+    <style>
+        :root { color-scheme: dark; font: 16px/1.65 system-ui, sans-serif; background: #111315; color: #f1f3f4; }
+        * { box-sizing: border-box; }
+        body { max-width: 58rem; min-width: 0; height: auto; min-height: 100vh; margin: 0 auto; padding: 1.5rem clamp(1rem, 4vw, 2.5rem) 4rem; overflow: auto; }
+        a { color: #8db8ff; }
+        header { display: flex; align-items: center; justify-content: space-between; gap: 1rem; margin-bottom: 2rem; }
+        h1, h2, h3 { line-height: 1.25; }
+        h1 { margin: 0; font-size: clamp(1.7rem, 5vw, 2.4rem); }
+        h2 { margin-top: 2.5rem; padding-bottom: .4rem; border-bottom: 1px solid #343a40; }
+        h3 { margin-top: 1.5rem; }
+        code, pre { font-family: ui-monospace, SFMono-Regular, Consolas, monospace; }
+        code { padding: .1rem .3rem; border-radius: .25rem; background: #202428; }
+        pre { overflow: auto; padding: 1rem; border: 1px solid #343a40; border-radius: .45rem; background: #181a1b; line-height: 1.55; }
+        table { width: 100%; border-collapse: collapse; }
+        th, td { padding: .55rem; border-bottom: 1px solid #343a40; text-align: left; vertical-align: top; }
+        th { color: #b5bec9; }
+        .note { padding: .8rem 1rem; border-left: 3px solid #8db8ff; background: #181a1b; }
+        @media (prefers-color-scheme: light) {
+            :root { color-scheme: light; background: #eff1f5; color: #4c4f69; }
+            a { color: #1e66f5; }
+            h2, th, td { border-color: #bcc0cc; }
+            th { color: #6c6f85; }
+            code, pre, .note { background: #e6e9ef; }
+            pre { border-color: #bcc0cc; }
+        }
+    </style>
+</head>
+<body>
+    <header>
+        <h1>Documentación</h1>
+        <a href="index.html">Volver al editor</a>
+    </header>
+
+    <p>Una guía breve para escribir, ejecutar y depurar programas en pseudocódigo.</p>
+
+    <h2>Primer programa</h2>
+    <pre>Inicio:
+    Decir "Hola, mundo"
+    FIN</pre>
+    <p>Las instrucciones se ejecutan en orden. Una etiqueta termina en dos puntos y sirve como destino de una llamada. <code>FIN</code> cierra un bloque o termina el programa.</p>
+
+    <h2>Instrucciones</h2>
+    <table>
+        <thead><tr><th>Instrucción</th><th>Uso</th></tr></thead>
+        <tbody>
+            <tr><td><code>Decir expresión</code></td><td>Muestra un valor en la consola.</td></tr>
+            <tr><td><code>Pedir nombre</code></td><td>Solicita texto a la persona que ejecuta el programa.</td></tr>
+            <tr><td><code>Leer nombre</code></td><td>Alias de <code>Pedir</code>.</td></tr>
+            <tr><td><code>Numero nombre</code></td><td>Convierte una variable a número. Un valor inválido produce un error.</td></tr>
+            <tr><td><code>Texto nombre</code></td><td>Convierte una variable a texto.</td></tr>
+            <tr><td><code>Booleano nombre</code></td><td>Convierte a booleano; acepta verdadero/falso, sí/no y 1/0.</td></tr>
+            <tr><td><code>SI condición … FIN</code></td><td>Ejecuta un bloque si la condición es verdadera. Usa <code>SINOT</code> para alternativas y <code>SINO</code> para el caso restante.</td></tr>
+            <tr><td><code>IR etiqueta</code> / <code>RE</code></td><td>Llama una subrutina y regresa a la instrucción siguiente.</td></tr>
+            <tr><td><code>DOC</code></td><td>Abre esta documentación y pausa el programa hasta que la cierres.</td></tr>
+        </tbody>
+    </table>
+
+    <h2>Variables y expresiones</h2>
+    <pre>nombre = "Ada"
+Pedir edad
+Numero edad
+SI edad >= 18
+    Decir `Hola, ${nombre}. Eres mayor de edad.`
+SINO
+    Decir "Todavía eres menor de edad."
+FIN</pre>
+    <p>Los nombres distinguen mayúsculas de minúsculas. Se permiten letras Unicode y guiones bajos. Las cadenas admiten comillas simples o dobles, escapes y acentos graves con interpolaciones <code>${expresión}</code>.</p>
+    <ul>
+        <li>Aritmética: <code>+</code>, <code>-</code>, <code>*</code>, <code>/</code>, <code>%</code>, <code>^</code> y <code>√</code>.</li>
+        <li>Comparación: <code>==</code>, <code>!=</code>, <code>&lt;</code>, <code>&lt;=</code>, <code>&gt;</code> y <code>&gt;=</code>.</li>
+        <li>Lógica: <code>y</code>, <code>o</code> y negación con <code>!</code>.</li>
+    </ul>
+    <p>Las condiciones deben producir un booleano. Los errores incluyen la línea y la columna; pulsa el mensaje para volver al código señalado.</p>
+
+    <h2>Depurador</h2>
+    <ul>
+        <li>Abre <strong>Depurar</strong> para pausar antes de la primera instrucción.</li>
+        <li>Pulsa <strong>Paso</strong> para ejecutar una instrucción y volver a pausar.</li>
+        <li><strong>Continuar</strong> avanza hasta el siguiente punto de interrupción o el final.</li>
+        <li><strong>Pausar</strong> se detiene en la próxima instrucción; <strong>Detener</strong> cancela la ejecución.</li>
+        <li>Pulsa el margen izquierdo del editor para alternar un punto de interrupción. También puedes escribir su número de línea en la consola.</li>
+        <li>La consola muestra las variables disponibles cuando el programa está pausado.</li>
+    </ul>
+
+    <h2>Ejemplos incluidos</h2>
+    <p>Abre el icono de proyectos del editor para cargar saludos, condiciones, subrutinas, calculadora, FizzBuzz, presupuestos y conversiones de temperatura. También puedes importar o exportar archivos <code>.pseudo</code>.</p>
+
+    <h2>API</h2>
+    <pre>const programa = parser(scanner(codigo));
+await interpreter(programa, {
+    input: nombre =&gt; pedirTexto(nombre),
+    output: valor =&gt; mostrar(valor),
+    documentation: () =&gt; mostrarDocumentacion()
+});</pre>
+    <p><code>onStep(instrucción, variables, signal)</code> permite integrar un depurador. Puede devolver una promesa para pausar antes de ejecutar la instrucción. <code>signal</code> es un <code>AbortSignal</code> opcional para cancelar la ejecución.</p>
+
+    <p class="note">La ejecución limita los programas a 100000 instrucciones. El resaltado detallado se desactiva para fuentes de más de 50000 caracteres.</p>
+</body>
+</html>

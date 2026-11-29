@@ -1,0 +1,42 @@
+[
+    {
+        "name": "Saludo",
+        "description": "Entrada y saludo personalizado.",
+        "file": "saludo.pseudo"
+    },
+    {
+        "name": "Condiciones",
+        "description": "Decisiones con SI, SINOT y SINO.",
+        "file": "condiciones.pseudo"
+    },
+    {
+        "name": "Subrutinas",
+        "description": "Llamadas y retorno con IR y RE.",
+        "file": "subrutinas.pseudo"
+    },
+    {
+        "name": "Calculadora",
+        "description": "Entrada, conversiones, operaciones y repetición.",
+        "file": "calculadora.pseudo"
+    },
+    {
+        "name": "FizzBuzz",
+        "description": "Módulo, decisiones y subrutinas.",
+        "file": "fizzbuzz.pseudo"
+    },
+    {
+        "name": "Presupuesto",
+        "description": "Varias entradas y cálculo de resultados.",
+        "file": "presupuesto.pseudo"
+    },
+    {
+        "name": "Temperatura",
+        "description": "Conversión entre Celsius, Fahrenheit y Kelvin.",
+        "file": "temperatura.pseudo"
+    },
+    {
+        "name": "Nota",
+        "description": "Un ejemplo corto de decisiones y texto.",
+        "file": "nota.pseudo"
+    }
+]

@@ -432,6 +432,32 @@ test("espera salidas asíncronas para conservar su orden", async () => {
     assert.deepEqual(output, [1, 2]);
 });
 
+test("DOC delega la apertura de documentación y espera a que se cierre", async () => {
+    const output = [];
+    let closeDocumentation;
+    const program = parser(scanner('DOC\nDecir "después"\n'));
+    const execution = interpreter(program, {
+        output: value => output.push(value),
+        documentation: () => new Promise(resolve => {
+            closeDocumentation = resolve;
+        })
+    });
+
+    await new Promise(resolve => setImmediate(resolve));
+    assert.equal(typeof closeDocumentation, "function");
+    assert.deepEqual(output, []);
+    closeDocumentation();
+    await execution;
+    assert.deepEqual(output, ["después"]);
+});
+
+test("DOC sin adaptador produce un error claro", async () => {
+    await assert.rejects(
+        interpreter(parser(scanner("DOC\n"))),
+        /No se configuró una acción para abrir la documentación/
+    );
+});
+
 test("cede el control en programas largos cuando se solicita", async () => {
     const source = Array.from({ length: 8193 }, (_, index) => "valor_" + index + " = " + index).join("\n");
     let yields = 0;

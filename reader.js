@@ -19,6 +19,8 @@ const variableList = document.getElementById("variable-list");
 const breakpointForm = document.getElementById("breakpoint-form");
 const breakpointInput = document.getElementById("breakpoint-line");
 const breakpointList = document.getElementById("breakpoint-list");
+const documentationDialog = document.getElementById("documentation-dialog");
+const closeDocumentationButton = document.getElementById("close-documentation");
 const continueButton = document.getElementById("debug-continue");
 const stepButton = document.getElementById("debug-step");
 const pauseButton = document.getElementById("debug-pause");
@@ -31,6 +33,7 @@ let omittedOutputLines = 0;
 let lastExecutionYieldAt = 0;
 let executionController = null;
 let debuggerSession = null;
+let debuggerGutter = null;
 
 const openConsole = () => {
     consolePanel.hidden = false;
@@ -42,6 +45,27 @@ const closeConsole = () => {
     openConsoleButton.setAttribute("aria-expanded", "false");
     openConsoleButton.focus();
 };
+
+const openDocumentation = (statement, signal) => new Promise(resolve => {
+    if (signal && signal.aborted) {
+        resolve();
+        return;
+    }
+    let finished = false;
+    const finish = () => {
+        if (finished) return;
+        finished = true;
+        signal?.removeEventListener("abort", onAbort);
+        resolve();
+    };
+    const onAbort = () => {
+        if (documentationDialog.open) documentationDialog.close();
+        finish();
+    };
+    documentationDialog.addEventListener("close", finish, { once: true });
+    signal?.addEventListener("abort", onAbort, { once: true });
+    if (!documentationDialog.open) documentationDialog.showModal();
+});
 
 const flushOutput = () => {
     if (!pendingOutput.firstChild) return;
@@ -63,11 +87,43 @@ const flushOutput = () => {
     outputPanel.scrollTop = outputPanel.scrollHeight;
 };
 
-const showOutput = (value, kind = "normal") => {
-    const line = document.createElement("div");
+const showOutput = (value, kind = "normal", location = null) => {
+    const hasLocation = kind === "error" && location && Number.isInteger(location.line);
+    const line = document.createElement(hasLocation ? "button" : "div");
     line.className = kind === "error" ? "output-line output-line--error" : "output-line";
+    if (hasLocation) {
+        line.type = "button";
+        line.setAttribute("aria-label", "Ir a línea " + location.line +
+            (Number.isInteger(location.column) ? ", columna " + location.column : "") + ". " + value);
+        line.addEventListener("click", () => goToSourceLocation(location));
+    }
     line.textContent = String(value);
     pendingOutput.append(line);
+};
+
+const goToSourceLocation = location => {
+    const textarea = editorElement.textareaElement;
+    const source = textarea.value;
+    const targetLine = Math.min(source.split(/\r\n?|\n/).length, Math.max(1, location.line));
+    let start = 0;
+    for (let line = 1; line < targetLine; line++) {
+        const newline = source.indexOf("\n", start);
+        if (newline === -1) break;
+        start = newline + 1;
+    }
+    let end = source.indexOf("\n", start);
+    if (end === -1) end = source.length;
+    if (end > start && source[end - 1] === "\r") end--;
+    const position = Math.min(end, start + Math.max(0, (location.column || 1) - 1));
+    const style = getComputedStyle(editorElement);
+    const lineHeight = Number.parseFloat(style.lineHeight) || 24;
+    debugCurrentLine = targetLine;
+    consolePanel.hidden = true;
+    openConsoleButton.setAttribute("aria-expanded", "false");
+    editorElement.scrollTop = Math.max(0, (targetLine - 1) * lineHeight - editorElement.clientHeight / 3);
+    editorElement.scheduleHighlight?.();
+    textarea.focus();
+    textarea.setSelectionRange(position, position);
 };
 
 const yieldExecution = () => {
@@ -121,6 +177,51 @@ const renderVariables = variables => {
     }
 };
 
+const renderDebuggerGutter = () => {
+    if (!debuggerGutter || !editorElement.classList.contains("debug-gutter-active")) return;
+    const style = getComputedStyle(editorElement);
+    const lineHeight = Number.parseFloat(style.lineHeight) || 24;
+    const paddingTop = Number.parseFloat(style.getPropertyValue("--padding-top")) || 16;
+    const borderTop = Number.parseFloat(style.borderTopWidth) || 0;
+    const lineCount = codeText.value.split(/\r\n?|\n/).length;
+    const firstLine = Math.max(1, Math.floor((editorElement.scrollTop - paddingTop) / lineHeight) + 1);
+    const lastLine = Math.min(lineCount, Math.ceil((editorElement.scrollTop + editorElement.clientHeight - paddingTop) / lineHeight) + 1);
+    const rows = document.createDocumentFragment();
+
+    for (let line = firstLine; line <= lastLine; line++) {
+        const row = document.createElement("button");
+        row.type = "button";
+        row.tabIndex = -1;
+        row.className = "debug-gutter-line";
+        if (debugBreakpointLines.has(line)) row.classList.add("is-breakpoint");
+        if (debugCurrentLine === line) row.classList.add("is-current");
+        row.dataset.line = String(line);
+        row.textContent = String(line);
+        row.style.height = lineHeight + "px";
+        row.style.top = (borderTop + paddingTop + (line - 1) * lineHeight - editorElement.scrollTop) + "px";
+        rows.append(row);
+    }
+    debuggerGutter.replaceChildren(rows);
+};
+
+const toggleBreakpoint = line => {
+    if (debugBreakpointLines.has(line)) debugBreakpointLines.delete(line);
+    else debugBreakpointLines.add(line);
+    renderBreakpoints();
+};
+
+const initializeDebuggerGutter = () => {
+    if (debuggerGutter) return;
+    debuggerGutter = document.createElement("div");
+    debuggerGutter.className = "debug-gutter";
+    debuggerGutter.setAttribute("aria-hidden", "true");
+    debuggerGutter.addEventListener("click", event => {
+        const row = event.target.closest("[data-line]");
+        if (row) toggleBreakpoint(Number(row.dataset.line));
+    });
+    editorElement.append(debuggerGutter);
+};
+
 const renderDebuggerPosition = (status, statement, variables) => {
     const line = statement && Number.isInteger(statement.line) ? statement.line : null;
     debugCurrentLine = line;
@@ -129,6 +230,7 @@ const renderDebuggerPosition = (status, statement, variables) => {
     debugSource.textContent = line ? sourceLines[line - 1] || "(línea vacía)" : "";
     renderVariables(variables);
     if (typeof editorElement.scheduleHighlight === "function") editorElement.scheduleHighlight();
+    renderDebuggerGutter();
 };
 
 const renderBreakpoints = () => {
@@ -145,15 +247,12 @@ const renderBreakpoints = () => {
             button.className = "breakpoint-chip";
             button.textContent = "Línea " + line + " ×";
             button.setAttribute("aria-label", "Quitar punto de interrupción de la línea " + line);
-            button.addEventListener("click", () => {
-                debugBreakpointLines.delete(line);
-                renderBreakpoints();
-                if (typeof editorElement.scheduleHighlight === "function") editorElement.scheduleHighlight();
-            });
+            button.addEventListener("click", () => toggleBreakpoint(line));
             breakpointList.append(button);
         }
     }
     if (typeof editorElement.scheduleHighlight === "function") editorElement.scheduleHighlight();
+    renderDebuggerGutter();
 };
 
 const updateDebuggerControls = () => {
@@ -226,11 +325,16 @@ const startExecution = async debug => {
     stopExecutionButton.disabled = false;
     stopExecutionButton.hidden = false;
     if (debug) {
+        initializeDebuggerGutter();
+        editorElement.classList.add("debug-gutter-active");
         editorElement.textareaElement.readOnly = true;
         renderVariables(new Map());
         renderBreakpoints();
         renderDebuggerPosition("Iniciando", null, new Map());
     } else {
+        editorElement.classList.remove("debug-gutter-active");
+        debuggerGutter?.remove();
+        debuggerGutter = null;
         debugCurrentLine = null;
         editorElement.scheduleHighlight?.();
     }
@@ -243,6 +347,7 @@ const startExecution = async debug => {
                 flushOutput();
                 return requestInput(name);
             },
+            documentation: openDocumentation,
             yieldExecution,
             signal: controller.signal
         };
@@ -257,7 +362,7 @@ const startExecution = async debug => {
             showOutput("Ejecución detenida.");
             if (debuggerSession) debugStatus.textContent = "Ejecución detenida";
         } else {
-            showOutput(error.message || "Error inesperado al ejecutar el programa", "error");
+            showOutput(error.message || "Error inesperado al ejecutar el programa", "error", error);
             if (debuggerSession) {
                 const statement = Number.isInteger(error.line)
                     ? { line: error.line }
@@ -293,6 +398,7 @@ openConsoleButton.addEventListener("click", () => {
     else closeConsole();
 });
 closeConsoleButton.addEventListener("click", closeConsole);
+closeDocumentationButton.addEventListener("click", () => documentationDialog.close());
 stopExecutionButton.addEventListener("click", () => executionController?.abort());
 
 continueButton.addEventListener("click", () => resumeDebugger(false));
@@ -331,8 +437,11 @@ editorElement.addEventListener("input", () => {
     debugCurrentLine = null;
     debugBreakpointLines.clear();
     renderBreakpoints();
+    renderDebuggerGutter();
 });
 
+editorElement.addEventListener("scroll", renderDebuggerGutter);
+window.addEventListener("resize", renderDebuggerGutter);
 renderBreakpoints();
 
 document.addEventListener("keydown", event => {
