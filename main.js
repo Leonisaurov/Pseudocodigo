@@ -1,4 +1,5 @@
 const EDITOR_STORAGE_KEY = "pseudocodigo.editor.v1";
+const MAX_HIGHLIGHTED_SOURCE_LENGTH = 50000;
 const HIGHLIGHT_PATTERN = /\x60(?:\\.|[^\x60\\])*\x60|"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'|\b(?:Booleano|Decir|DOC|FIN|IR|Leer|Numero|Pedir|RE|SI|SINO|SINOT|Texto)\b|\b(?:verdadero|falso|y|o)\b|\b\d+(?:\.\d+)?\b|==|!=|<=|>=|[+\-*/%^√=<>:!]|&/gu;
 const HTML_ESCAPE_PATTERN = /[&<>"']/g;
 const HTML_ESCAPE_VALUES = {
@@ -99,6 +100,10 @@ const cargarTextoDesdeAlmacenamiento = () => {
 
 const resaltarCodigo = resultElement => {
     const source = resultElement.textContent;
+    if (source.length > MAX_HIGHLIGHTED_SOURCE_LENGTH) {
+        resultElement.textContent = source;
+        return;
+    }
     resultElement.innerHTML = source.replace(HIGHLIGHT_PATTERN, token => {
         if (token === "&") return "&amp;";
 

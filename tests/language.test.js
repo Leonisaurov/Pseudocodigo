@@ -48,6 +48,12 @@ test("evalúa una cadena con interpolación", async () => {
     assert.deepEqual(await run(source), ["Hola Ada!"]);
 });
 
+test("permite expresiones con saltos de línea en interpolaciones", async () => {
+    const delimiter = String.fromCharCode(96);
+    const source = "Decir " + delimiter + "suma " + "${1 +\n2}" + delimiter + "\n";
+    assert.deepEqual(await run(source), ["suma 3"]);
+});
+
 test("permite ramas SINOT y bloques SI anidados", async () => {
     const source = [
         "nota = 75",
@@ -188,4 +194,26 @@ test("Pedir suspende la ejecución hasta recibir una respuesta", async () => {
     provideInput("recibida");
     await execution;
     assert.deepEqual(output, ["recibida"]);
+});
+
+test("espera salidas asíncronas para conservar su orden", async () => {
+    const output = [];
+    await interpreter(parser(scanner("Decir 1\nDecir 2\n")), {
+        output: value => new Promise(resolve => {
+            setImmediate(() => {
+                output.push(value);
+                resolve();
+            });
+        })
+    });
+    assert.deepEqual(output, [1, 2]);
+});
+
+test("cede el control en programas largos cuando se solicita", async () => {
+    const source = Array.from({ length: 8193 }, (_, index) => "valor_" + index + " = " + index).join("\n");
+    let yields = 0;
+    await interpreter(parser(scanner(source)), {
+        yieldExecution: async () => { yields++; }
+    });
+    assert.equal(yields, 1);
 });

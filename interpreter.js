@@ -9,6 +9,8 @@ const interpreter = async (program, io = {}) => {
 
     const output = typeof io.output === "function" ? io.output : value => console.log(value);
     const input = typeof io.input === "function" ? io.input : async () => null;
+    const yieldExecution = typeof io.yieldExecution === "function" ? io.yieldExecution : null;
+    let statementsUntilYield = 8192;
 
     const runtimeError = (message, statement) => {
         const line = statement && statement.line ? statement.line : 1;
@@ -140,8 +142,7 @@ const interpreter = async (program, io = {}) => {
     const executeCommand = statement => {
         switch (statement.name) {
             case "Decir":
-                output(evaluate(statement.expression));
-                return;
+                return output(evaluate(statement.expression));
             case "Numero": {
                 const value = toNumber(readVariable(statement.target, statement), statement);
                 variables.set(statement.target, value);
@@ -220,9 +221,19 @@ const interpreter = async (program, io = {}) => {
         }
         if (statement.type === "Command" && (statement.name === "Pedir" || statement.name === "Leer")) {
             await readInput(statement);
+            statementsUntilYield = 8192;
             continue;
         }
-        if (executeStatement(statement) === stopProgram) return;
+        const result = executeStatement(statement);
+        if (result === stopProgram) return;
+        if (statement.type === "Command" && statement.name === "Decir" && result && typeof result.then === "function") {
+            await result;
+        }
+        if (yieldExecution && --statementsUntilYield === 0) {
+            const yieldResult = yieldExecution();
+            if (yieldResult && typeof yieldResult.then === "function") await yieldResult;
+            statementsUntilYield = 8192;
+        }
     }
 };
 

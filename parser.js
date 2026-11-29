@@ -1,3 +1,6 @@
+const IF_BRANCH_STOP_INSTRUCTIONS = new Set(["SINOT", "SINO", "FIN"]);
+const ELSE_STOP_INSTRUCTIONS = new Set(["FIN"]);
+
 const parser = tokens => {
     let current = 0;
     const statements = [];
@@ -170,7 +173,7 @@ const parser = tokens => {
         consumeLineEnd();
         branches.push({
             condition,
-            body: parseBlock(new Set(["SINOT", "SINO", "FIN"]))
+            body: parseBlock(IF_BRANCH_STOP_INSTRUCTIONS)
         });
 
         while (checkInstruction("SINOT")) {
@@ -179,7 +182,7 @@ const parser = tokens => {
             consumeLineEnd();
             branches.push({
                 condition: branchCondition,
-                body: parseBlock(new Set(["SINOT", "SINO", "FIN"]))
+                body: parseBlock(IF_BRANCH_STOP_INSTRUCTIONS)
             });
         }
 
@@ -187,7 +190,7 @@ const parser = tokens => {
         if (checkInstruction("SINO")) {
             advance();
             consumeLineEnd();
-            elseBody = parseBlock(new Set(["FIN"]));
+            elseBody = parseBlock(ELSE_STOP_INSTRUCTIONS);
         }
 
         if (!checkInstruction("FIN")) fail("Falta FIN para cerrar el bloque SI", start);

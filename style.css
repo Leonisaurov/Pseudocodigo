@@ -222,6 +222,13 @@ code-input textarea[data-code-input-fallback] {
     color: #ff8c8c;
 }
 
+.output-notice {
+    padding: 0.35rem 0;
+    color: #b5bec9;
+    font-size: 0.8rem;
+    font-style: italic;
+}
+
 .program-input {
     display: flex;
     flex-direction: column;

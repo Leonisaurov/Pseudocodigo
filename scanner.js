@@ -43,6 +43,7 @@ const scanner = (code, options = {}) => {
     let current = 0;
     let line = options.line || 1;
     let column = options.column || 1;
+    const suppressNewlines = options.suppressNewlines === true;
 
     const isAtEnd = () => current >= source.length;
     const charAt = index => {
@@ -149,15 +150,15 @@ const scanner = (code, options = {}) => {
             const expressionTokens = scanner(expression, {
                 line: expressionLine,
                 column: expressionColumn,
-                suppressFinalNewline: true
-            }).filter(token => token.type !== "NL");
-
+                suppressFinalNewline: true,
+                suppressNewlines: true
+            });
             if (expressionTokens.length === 0) {
                 fail("La interpolación no puede estar vacía", expressionLine, expressionColumn);
             }
             if (componentCount > 0) addToken("Suma", null, expressionLine, expressionColumn);
+            addToken("LParen", null, expressionLine, expressionColumn);
             for (const token of expressionTokens) tokens.push(token);
-            componentCount++;
         };
 
         while (!isAtEnd()) {
@@ -188,6 +189,8 @@ const scanner = (code, options = {}) => {
                 const expression = source.slice(current, expressionEnd);
                 emitInterpolation(expression, expressionLine, expressionColumn);
                 while (current <= expressionEnd) advance();
+                addToken("RParen", null, line, column);
+                componentCount++;
                 textStartLine = line;
                 textStartColumn = column;
                 continue;
@@ -247,7 +250,7 @@ const scanner = (code, options = {}) => {
         }
         if (character === "\n") {
             advance();
-            if (tokens.length > 0 && tokens[tokens.length - 1].type !== "NL") {
+            if (!suppressNewlines && tokens.length > 0 && tokens[tokens.length - 1].type !== "NL") {
                 addToken("NL", null, startLine, startColumn);
             }
             continue;

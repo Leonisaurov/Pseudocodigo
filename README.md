@@ -84,3 +84,5 @@ Las etiquetas no pueden declararse dentro de un bloque SI. Las referencias a eti
 ## Limitaciones
 
 DOC está reservado y muestra un error porque el proyecto todavía no tiene una página de documentación integrada. Pedir y Leer solicitan la entrada en el panel del intérprete. La ejecución se detiene con un error tras 100000 instrucciones para evitar bucles infinitos.
+
+Para mantener el editor fluido, el resaltado detallado se desactiva en documentos de más de 50000 caracteres. La consola conserva las últimas 10000 líneas y avisa cuando omite las anteriores.
