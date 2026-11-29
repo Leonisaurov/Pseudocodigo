@@ -1,5 +1,9 @@
 const PROJECTS_STORAGE_KEY = "pseudocodigo.projects.v1";
 const CURRENT_PROJECT_STORAGE_KEY = "pseudocodigo.current-project.v1";
+const RECOVERY_DATABASE_NAME = "pseudocodigo-recovery.v1";
+const RECOVERY_STORE_NAME = "drafts";
+const RECOVERY_SESSION_KEY = "pseudocodigo.recovery-draft.v1";
+const MAX_RECOVERY_AGE_MS = 30 * 24 * 60 * 60 * 1000;
 const MAX_LOCAL_PROJECTS = 50;
 const MAX_PROJECT_SOURCE_LENGTH = 500000;
 const NEW_PROJECT_SOURCE = 'Inicio:\n    Decir "Hola"\n    FIN\n';
@@ -11,13 +15,18 @@ const projectSelect = document.getElementById("project-select");
 const projectNameInput = document.getElementById("project-name");
 const projectNameForm = document.getElementById("project-name-form");
 const projectStatus = document.getElementById("project-status");
+const recoveryNotice = document.getElementById("recovery-notice");
 const projectExamples = document.getElementById("example-list");
 const importProjectInput = document.getElementById("import-project-file");
 const importProjectBackupInput = document.getElementById("import-project-backup-file");
 const deleteProjectButton = document.getElementById("delete-project");
+const recoveryNoticeText = document.getElementById("recovery-notice-text");
 let localProjects = [];
 let activeProjectId = null;
 let projectSaveTimeout = null;
+let recoveryDraftTimeout = null;
+let recoveryDraftRevision = 0;
+let recoveryDatabasePromise = null;
 
 const createProjectId = () => globalThis.crypto?.randomUUID
     ? globalThis.crypto.randomUUID()
@@ -25,6 +34,106 @@ const createProjectId = () => globalThis.crypto?.randomUUID
 
 const setProjectStatus = message => {
     projectStatus.textContent = message;
+};
+
+const setRecoveryNotice = message => {
+    if (!recoveryNotice || !recoveryNoticeText) return;
+    recoveryNoticeText.textContent = message;
+    recoveryNotice.hidden = !message;
+};
+
+const getRecoveryDatabase = () => {
+    if (!window.indexedDB) return Promise.resolve(null);
+    if (recoveryDatabasePromise) return recoveryDatabasePromise;
+    recoveryDatabasePromise = new Promise(resolve => {
+        let settled = false;
+        const finish = database => {
+            if (settled) return;
+            settled = true;
+            resolve(database);
+        };
+        try {
+            const request = window.indexedDB.open(RECOVERY_DATABASE_NAME, 1);
+            request.onupgradeneeded = () => {
+                const database = request.result;
+                if (!database.objectStoreNames.contains(RECOVERY_STORE_NAME)) {
+                    database.createObjectStore(RECOVERY_STORE_NAME, { keyPath: "key" });
+                }
+            };
+            request.onsuccess = () => finish(request.result);
+            request.onerror = () => finish(null);
+            request.onblocked = () => finish(null);
+        } catch (error) {
+            finish(null);
+        }
+    });
+    return recoveryDatabasePromise;
+};
+
+const readRecoveryDraft = async () => {
+    let indexedDraft = null;
+    try {
+        const database = await getRecoveryDatabase();
+        if (database) {
+            indexedDraft = await new Promise(resolve => {
+                const transaction = database.transaction(RECOVERY_STORE_NAME, "readonly");
+                const request = transaction.objectStore(RECOVERY_STORE_NAME).get("latest");
+                request.onsuccess = () => resolve(request.result || null);
+                request.onerror = () => resolve(null);
+                transaction.onabort = () => resolve(null);
+            });
+        }
+    } catch (error) {
+        // Prueba el respaldo de sesión si IndexedDB no está disponible.
+    }
+    try {
+        const sessionDraft = JSON.parse(window.sessionStorage.getItem(RECOVERY_SESSION_KEY) || "null");
+        return Number.isFinite(sessionDraft?.savedAt) && sessionDraft.savedAt > (indexedDraft?.savedAt || 0)
+            ? sessionDraft
+            : indexedDraft;
+    } catch (error) {
+        return indexedDraft;
+    }
+};
+
+const writeRecoveryDraft = async draft => {
+    try {
+        const database = await getRecoveryDatabase();
+        if (database) {
+            const saved = await new Promise(resolve => {
+                const transaction = database.transaction(RECOVERY_STORE_NAME, "readwrite");
+                transaction.objectStore(RECOVERY_STORE_NAME).put({ key: "latest", ...draft });
+                transaction.oncomplete = () => resolve(true);
+                transaction.onerror = () => resolve(false);
+                transaction.onabort = () => resolve(false);
+            });
+            if (saved) return true;
+        }
+    } catch (error) {
+        // Prueba el respaldo de sesión si IndexedDB no está disponible.
+    }
+    try {
+        window.sessionStorage.setItem(RECOVERY_SESSION_KEY, JSON.stringify(draft));
+        return true;
+    } catch (error) {
+        return false;
+    }
+};
+
+const scheduleRecoveryDraft = (delay = 500) => {
+    if (recoveryDraftTimeout !== null) window.clearTimeout(recoveryDraftTimeout);
+    const project = activeProject();
+    if (!project) return;
+    const draft = { projectId: project.id, projectName: project.name, source: codeText.value, savedAt: Date.now() };
+    const revision = ++recoveryDraftRevision;
+    recoveryDraftTimeout = window.setTimeout(async () => {
+        recoveryDraftTimeout = null;
+        if (revision !== recoveryDraftRevision) return;
+        const saved = await writeRecoveryDraft(draft);
+        if (!saved && recoveryNotice && !recoveryNotice.hidden) {
+            setRecoveryNotice("No se pudo crear una copia de recuperación. Exporta tus proyectos para conservarlos.");
+        }
+    }, delay);
 };
 
 const readSavedProjects = () => {
@@ -43,9 +152,11 @@ const persistProjects = () => {
     try {
         window.localStorage.setItem(PROJECTS_STORAGE_KEY, JSON.stringify(localProjects));
         if (activeProjectId) window.localStorage.setItem(CURRENT_PROJECT_STORAGE_KEY, activeProjectId);
+        if (/^No se pudo (guardar|crear)/.test(recoveryNoticeText?.textContent || "")) setRecoveryNotice("");
         return true;
     } catch (error) {
         setProjectStatus("No se pudo guardar: el almacenamiento local está lleno o bloqueado.");
+        setRecoveryNotice("No se pudo guardar en el almacenamiento principal; se intentará conservar un borrador de recuperación.");
         return false;
     }
 };
@@ -266,8 +377,9 @@ const loadExamples = async () => {
     }
 };
 
-const initializeProjects = () => {
+const initializeProjects = async () => {
     localProjects = readSavedProjects();
+    const hadSavedProjects = localProjects.length > 0;
     if (!localProjects.length) {
         let startingCode = codeText.value;
         try {
@@ -278,6 +390,10 @@ const initializeProjects = () => {
         localProjects = [{ id: createProjectId(), name: "Mi programa", code: startingCode, updatedAt: Date.now() }];
         activeProjectId = localProjects[0].id;
         persistProjects();
+        if (codeText.value !== startingCode) {
+            codeText.value = startingCode;
+            codeText.dispatchEvent(new Event("input", { bubbles: true }));
+        }
     } else {
         let savedId = null;
         try {
@@ -290,6 +406,28 @@ const initializeProjects = () => {
     }
     renderProjectList();
     loadExamples();
+    const draft = await readRecoveryDraft();
+    const project = activeProject();
+    if (!draft || !project || typeof draft.projectId !== "string" || typeof draft.source !== "string" ||
+        draft.source.length > MAX_PROJECT_SOURCE_LENGTH || !Number.isFinite(draft.savedAt) ||
+        draft.savedAt > Date.now() + 60000) return;
+    const sameProject = draft.projectId === project.id;
+    const orphanedRecentDraft = !hadSavedProjects && Date.now() - draft.savedAt <= MAX_RECOVERY_AGE_MS;
+    if (!sameProject && !orphanedRecentDraft) return;
+    if (sameProject && draft.savedAt < (project.updatedAt || 0)) return;
+    if (draft.source === project.code) return;
+
+    project.code = draft.source;
+    if (!sameProject && typeof draft.projectName === "string") {
+        project.name = draft.projectName.trim().slice(0, 60) || "Proyecto recuperado";
+    }
+    project.updatedAt = draft.savedAt;
+    codeText.value = draft.source;
+    codeText.dispatchEvent(new Event("input", { bubbles: true }));
+    const saved = persistProjects();
+    setRecoveryNotice(saved
+        ? "Se recuperó y guardó una edición reciente del borrador."
+        : "Se recuperó una edición reciente del borrador. Exporta tus proyectos para conservarla.");
 };
 
 projectsButton.addEventListener("click", openProjectsDialog);
@@ -350,9 +488,15 @@ editorElement.addEventListener("input", () => {
         saveActiveProject();
         projectSaveTimeout = null;
     }, 250);
+    scheduleRecoveryDraft();
 });
 
-window.addEventListener("pagehide", saveActiveProject);
+window.addEventListener("pagehide", () => {
+    saveActiveProject();
+    scheduleRecoveryDraft(0);
+});
+
+document.getElementById("close-recovery-notice")?.addEventListener("click", () => setRecoveryNotice(""));
 
 if (document.readyState === "loading") {
     window.addEventListener("DOMContentLoaded", initializeProjects, { once: true });

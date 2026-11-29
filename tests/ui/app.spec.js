@@ -66,10 +66,21 @@ test("los errores llevan al código señalado", async ({ page }) => {
 
     const error = page.locator(".output-line--error");
     await expect(error).toContainText("dividir por cero");
+    await expect(error).toHaveAttribute("data-line", "1");
+    await expect(error).toHaveAttribute("data-column", "15");
     await error.click();
     await expect(page.locator("#console")).toBeHidden();
     await expect(page.locator("code-input textarea")).toBeFocused();
-    expect(await page.locator("code-input").evaluate(editor => editor.textareaElement.selectionStart)).toBeGreaterThan(0);
+    expect(await page.locator("code-input").evaluate(editor => editor.textareaElement.selectionStart)).toBe(14);
+});
+
+test("el diagnóstico en vivo analiza fuera del hilo de la interfaz", async ({ page }) => {
+    await page.waitForTimeout(500);
+    expect(page.workers().some(worker => worker.url().includes("diagnostics-worker.js"))).toBe(true);
+
+    await setCode(page, "Decir variable_ausente\nFIN");
+    await expect(page.locator("#open-diagnostics")).toContainText("1 aviso");
+    await expect(page.locator("#diagnostics-list")).toContainText("variable_ausente");
 });
 
 test("el diagnóstico anticipa referencias ausentes y permite saltar a la línea", async ({ page }) => {
@@ -177,6 +188,70 @@ test("gestiona proyectos locales, ejemplos, exportación e importación", async 
 
     await page.reload();
     expect(await page.locator("code-input").evaluate(editor => editor.value)).toBe('Decir "importado"\nFIN');
+});
+
+test("recupera el borrador reciente si falla el almacenamiento principal", async ({ page }) => {
+    await expect.poll(() => page.locator("#project-select option").count()).toBeGreaterThan(0);
+    await page.evaluate(() => {
+        const originalSetItem = Storage.prototype.setItem;
+        Storage.prototype.setItem = function (key, value) {
+            if (key === "pseudocodigo.projects.v1") throw new DOMException("Quota exceeded", "QuotaExceededError");
+            return originalSetItem.call(this, key, value);
+        };
+    });
+
+    const recoveredSource = 'Decir "borrador recuperable"\nFIN';
+    await setCode(page, recoveredSource);
+    await expect(page.locator("#recovery-notice")).toBeVisible();
+    await expect.poll(async () => page.evaluate(async expectedSource => {
+        const database = await new Promise(resolve => {
+            const request = indexedDB.open("pseudocodigo-recovery.v1", 1);
+            request.onsuccess = () => resolve(request.result);
+            request.onerror = () => resolve(null);
+        });
+        if (!database) return false;
+        return new Promise(resolve => {
+            const request = database.transaction("drafts", "readonly").objectStore("drafts").get("latest");
+            request.onsuccess = () => resolve(Boolean(request.result && request.result.source === expectedSource));
+            request.onerror = () => resolve(false);
+        });
+    }, recoveredSource)).toBe(true);
+    await page.reload();
+    await expect.poll(() => page.locator("code-input").evaluate(editor => editor.value)).toBe(recoveredSource);
+    await expect(page.locator("#recovery-notice")).toContainText("Se recuperó");
+    await page.waitForTimeout(350);
+    await expect(page.locator("#recovery-notice")).toContainText("Se recuperó");
+
+    await page.evaluate(() => {
+        const originalSetItem = Storage.prototype.setItem;
+        Storage.prototype.setItem = function (key, value) {
+            if (key === "pseudocodigo.projects.v1" || key === "pseudocodigo.editor.v1") {
+                throw new DOMException("Quota exceeded", "QuotaExceededError");
+            }
+            return originalSetItem.call(this, key, value);
+        };
+        localStorage.removeItem("pseudocodigo.projects.v1");
+        localStorage.removeItem("pseudocodigo.current-project.v1");
+    });
+    await page.reload();
+    await expect.poll(() => page.locator("code-input").evaluate(editor => editor.value)).toBe(recoveredSource);
+    await expect(page.locator("#recovery-notice")).toContainText("Se recuperó");
+});
+
+test("los breakpoints se pueden añadir desde el teclado numérico del móvil", async ({ page }) => {
+    await page.setViewportSize({ width: 375, height: 812 });
+    await setCode(page, "total = 1\nDecir total\nFIN");
+    await page.getByRole("button", { name: "Depurar" }).click();
+    await expect(page.locator("#debug svg")).toBeVisible();
+
+    const lineInput = page.locator("#breakpoint-line");
+    await expect(lineInput).toHaveAttribute("inputmode", "numeric");
+    await expect(lineInput).toHaveAttribute("aria-describedby", "breakpoint-help");
+    await expect(lineInput).toHaveCSS("min-height", "44px");
+    await expect(page.getByRole("button", { name: "Añadir" })).toHaveCSS("min-height", "44px");
+    await lineInput.fill("2");
+    await page.getByRole("button", { name: "Añadir" }).click();
+    await expect(page.locator(".breakpoint-chip")).toContainText("Línea 2");
 });
 
 test("crea y restaura respaldos de varios proyectos sin pisar los actuales", async ({ page }) => {

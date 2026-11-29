@@ -119,7 +119,7 @@ const actualizarSimbolosAutocompletado = () => {
     autocompleteController.setSymbols(symbolsByPrefix, labelsByPrefix);
 };
 
-const guardarTextoEnAlmacenamiento = () => {
+const guardarTextoEnAlmacenamiento = (refreshAutocomplete = true) => {
     if (saveTimeout !== null) {
         window.clearTimeout(saveTimeout);
         saveTimeout = null;
@@ -134,7 +134,7 @@ const guardarTextoEnAlmacenamiento = () => {
     } catch (error) {
         // El navegador puede bloquear el almacenamiento local.
     }
-    actualizarSimbolosAutocompletado();
+    if (refreshAutocomplete) actualizarSimbolosAutocompletado();
 };
 
 const programarGuardado = () => {
@@ -482,4 +482,4 @@ if (document.readyState === "loading") {
     iniciarEditor();
 }
 
-window.addEventListener("pagehide", guardarTextoEnAlmacenamiento);
+window.addEventListener("pagehide", () => guardarTextoEnAlmacenamiento(false));

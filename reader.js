@@ -2,6 +2,7 @@ const codeText = document.getElementById("code");
 const editorElement = document.querySelector("code-input");
 const executeButton = document.getElementById("execute");
 const debugButton = document.getElementById("debug");
+const executionStatus = document.getElementById("execution-status");
 const openConsoleButton = document.getElementById("open-console");
 const closeConsoleButton = document.getElementById("close-console");
 const stopExecutionButton = document.getElementById("stop-execution");
@@ -43,6 +44,58 @@ let debuggerSession = null;
 let debuggerGutter = null;
 let diagnosticsTimeout = null;
 let currentDiagnostics = [];
+let diagnosticsRevision = 0;
+let diagnosticsWorker = null;
+let diagnosticsWorkerRequestId = 0;
+let diagnosticsWorkerRequests = new Map();
+let analysisInProgress = false;
+
+const stopDiagnosticsWorker = worker => {
+    worker.terminate();
+    if (diagnosticsWorker === worker) diagnosticsWorker = null;
+    for (const [id, request] of diagnosticsWorkerRequests) {
+        diagnosticsWorkerRequests.delete(id);
+        request.reject(new Error("El análisis en segundo plano se interrumpió."));
+    }
+};
+
+const getDiagnosticsWorker = () => {
+    if (diagnosticsWorker || typeof Worker === "undefined") return diagnosticsWorker;
+    const worker = new Worker("diagnostics-worker.js");
+    diagnosticsWorker = worker;
+    worker.addEventListener("message", event => {
+        const response = event.data || {};
+        const request = diagnosticsWorkerRequests.get(response.id);
+        if (!request) return;
+        diagnosticsWorkerRequests.delete(response.id);
+        if (response.error) request.reject(new Error(response.error));
+        else request.resolve(response.result);
+    });
+    worker.addEventListener("error", () => stopDiagnosticsWorker(worker));
+    worker.addEventListener("messageerror", () => stopDiagnosticsWorker(worker));
+    return worker;
+};
+
+const analyzeProgramAsync = async (source, options = {}) => {
+    let requestId = null;
+    try {
+        const worker = getDiagnosticsWorker();
+        if (!worker) return analyzeProgram(source, options);
+        requestId = ++diagnosticsWorkerRequestId;
+        return await new Promise((resolve, reject) => {
+            diagnosticsWorkerRequests.set(requestId, { resolve, reject });
+            worker.postMessage({
+                id: requestId,
+                source,
+                options: { ...options, includeProgram: options.includeProgram === true }
+            });
+        });
+    } catch (error) {
+        if (requestId !== null) diagnosticsWorkerRequests.delete(requestId);
+        // Mantiene el editor funcional en navegadores que bloqueen workers.
+        return analyzeProgram(source, options);
+    }
+};
 
 const openConsole = () => {
     consolePanel.hidden = false;
@@ -107,6 +160,9 @@ const showOutput = (value, kind = "normal", location = null) => {
     line.className = kind === "error" ? "output-line output-line--error" : "output-line";
     if (hasLocation) {
         line.type = "button";
+        line.dataset.line = String(location.line);
+        if (Number.isInteger(location.column)) line.dataset.column = String(location.column);
+        line.title = "Línea " + location.line + ", columna " + (location.column || 1);
         line.setAttribute("aria-label", "Ir a línea " + location.line +
             (Number.isInteger(location.column) ? ", columna " + location.column : "") + ". " + value);
         line.addEventListener("click", () => goToSourceLocation(location));
@@ -164,9 +220,23 @@ const renderDiagnostics = diagnostics => {
 
 const scheduleDiagnostics = () => {
     if (diagnosticsTimeout !== null) window.clearTimeout(diagnosticsTimeout);
+    const revision = ++diagnosticsRevision;
     diagnosticsTimeout = window.setTimeout(() => {
         diagnosticsTimeout = null;
-        renderDiagnostics(analyzeProgram(codeText.value).diagnostics);
+        const source = codeText.value;
+        analyzeProgramAsync(source).then(result => {
+            if (revision !== diagnosticsRevision || source !== codeText.value) return;
+            renderDiagnostics(result.diagnostics);
+        }).catch(error => {
+            if (revision !== diagnosticsRevision || source !== codeText.value) return;
+            renderDiagnostics([{
+                severity: "error",
+                code: "analysis-failed",
+                message: error.message || "No se pudo analizar el programa.",
+                line: Number.isInteger(error.line) ? error.line : 1,
+                column: Number.isInteger(error.column) ? error.column : 1
+            }]);
+        });
     }, DIAGNOSTIC_DEBOUNCE_MS);
 };
 
@@ -393,9 +463,38 @@ const resumeDebugger = action => {
 };
 
 const startExecution = async debug => {
-    if (executionController) return;
-    guardarTextoEnAlmacenamiento();
-    const analysis = analyzeProgram(codeText.value, { force: true });
+    if (executionController || analysisInProgress) return;
+    analysisInProgress = true;
+    executionStatus.textContent = "Analizando…";
+    guardarTextoEnAlmacenamiento(false);
+    const source = codeText.value;
+    executeButton.disabled = true;
+    debugButton.disabled = true;
+    let analysis;
+    try {
+        analysis = await analyzeProgramAsync(source, { force: true, includeProgram: true });
+    } catch (error) {
+        analysis = {
+            program: null,
+            diagnostics: [{
+                severity: "error",
+                code: "analysis-failed",
+                message: error.message || "No se pudo analizar el programa.",
+                line: Number.isInteger(error.line) ? error.line : 1,
+                column: Number.isInteger(error.column) ? error.column : 1
+            }]
+        };
+    } finally {
+        analysisInProgress = false;
+        executionStatus.textContent = "";
+        executeButton.disabled = false;
+        debugButton.disabled = false;
+    }
+    if (source !== codeText.value) {
+        scheduleDiagnostics();
+        executionStatus.textContent = "El código cambió durante el análisis. Pulsa Ejecutar otra vez.";
+        return;
+    }
     renderDiagnostics(analysis.diagnostics);
     pendingOutput.replaceChildren();
     outputPanel.replaceChildren();

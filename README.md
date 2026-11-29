@@ -22,9 +22,9 @@ El control de sol abre un selector compacto con los temas Grafito, Catppuccin Mo
 
 El editor ocupa la ventana completa, con Ejecutar al pie y los accesos a Proyectos, Consola y Depurar junto al selector de tema. Ejecutar abre la consola flotante; puedes ocultarla con × o Esc y volver a abrirla desde el icono de Consola. Depurar inicia el programa pausado en la primera instrucción. Paso ejecuta una instrucción, Paso atrás restaura el estado anterior, Continuar reanuda hasta el siguiente breakpoint y Pausar detiene en la próxima instrucción. Pulsa el margen izquierdo para alternar breakpoints o añádelos por número de línea. Inspecciona las variables mientras avanzas y pulsa un error para volver a su ubicación en el código. Detener cancela la ejecución actual.
 
-El diagnóstico continuo detecta errores de sintaxis, etiquetas repetidas y posibles referencias ausentes. Los errores bloqueantes se muestran antes de iniciar; los avisos se pueden pulsar para saltar a su línea. El análisis automático se pausa en archivos mayores de 100000 caracteres para no frenar la edición; al ejecutar se vuelve a revisar el código.
+El diagnóstico continuo detecta errores de sintaxis, etiquetas repetidas y posibles referencias ausentes. Los errores bloqueantes se muestran antes de iniciar; los avisos se pueden pulsar para saltar a su línea y columna. El análisis corre en segundo plano y se pausa automáticamente en archivos mayores de 100000 caracteres; al ejecutar se revisa el código completo.
 
-Proyectos crea, cambia de nombre, elimina y guarda programas en el navegador. Puedes importar archivos `.pseudo` o `.txt`, exportar el actual, cargar ejemplos o respaldar/restaurar todos tus proyectos con un archivo JSON. Los proyectos son locales a cada navegador.
+Proyectos crea, cambia de nombre, elimina y guarda programas en el navegador. Puedes importar archivos `.pseudo` o `.txt`, exportar el actual, cargar ejemplos o respaldar/restaurar todos tus proyectos con un archivo JSON. La aplicación conserva un borrador de recuperación local para recuperar ediciones recientes si falla el guardado principal. Los proyectos son locales a cada navegador.
 
 `DOC` abre la documentación integrada y pausa el programa hasta que cierres el panel. También puedes abrir la guía completa desde el menú de Proyectos.
 

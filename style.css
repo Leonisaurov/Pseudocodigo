@@ -1045,6 +1045,44 @@ code-input.debug-gutter-active {
     min-width: 8rem;
 }
 
+.editor-status {
+    min-width: 0;
+    margin-right: auto;
+    color: var(--muted);
+    font-size: 0.78rem;
+    overflow-wrap: anywhere;
+}
+
+.editor-recovery {
+    display: flex;
+    min-width: 0;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem;
+    padding: 0.35rem 0.5rem;
+    border: 1px solid var(--border);
+    border-radius: 0.4rem;
+    background: var(--surface-alt);
+    color: var(--muted);
+    font-size: 0.78rem;
+}
+
+.editor-recovery[hidden] {
+    display: none;
+}
+
+.editor-recovery button {
+    min-width: 2.5rem;
+    min-height: 2.5rem;
+    flex: 0 0 auto;
+    padding: 0.2rem;
+}
+
+.editor-recovery span {
+    min-width: 0;
+    overflow-wrap: anywhere;
+}
+
 .diagnostics-trigger {
     min-height: 38px;
     max-width: min(48vw, 16rem);
@@ -1103,5 +1141,15 @@ button:disabled {
 @media (max-width: 360px) {
     .debugger-controls {
         grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+}
+
+@media (pointer: coarse), (max-width: 520px) {
+    .debugger-controls button,
+    .breakpoint-input-row input,
+    .breakpoint-input-row button,
+    .breakpoint-chip,
+    .diagnostics-trigger {
+        min-height: 44px;
     }
 }

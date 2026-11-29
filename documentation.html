@@ -206,13 +206,13 @@ Decir `Hola, ${nombre}. El resultado es ${2 + 3}.`</code></pre>
 
         <section id="diagnostico">
             <h2>Diagnóstico antes de ejecutar</h2>
-            <p>Mientras escribes, el editor revisa la sintaxis y señala posibles referencias a variables o etiquetas ausentes, divisiones constantes por cero y condiciones constantes que no son booleanas. Pulsa <strong>Revisar</strong> para abrir la lista. Cada hallazgo muestra línea y columna; al pulsarlo, el editor enfoca esa ubicación.</p>
+            <p>Mientras escribes, el editor revisa la sintaxis y señala posibles referencias a variables o etiquetas ausentes, divisiones constantes por cero y condiciones constantes que no son booleanas. El análisis corre en segundo plano para mantener fluida la escritura. Pulsa <strong>Revisar</strong> para abrir la lista. Cada hallazgo muestra línea y columna; al pulsarlo, el editor enfoca esa ubicación.</p>
             <ul>
                 <li>Los errores de sintaxis y las etiquetas repetidas detienen el inicio del programa.</li>
                 <li>Las variables que no se asignan ni se leen y las etiquetas inexistentes aparecen como avisos. Se puede ejecutar para comprobar si la rama que las contiene llega a ocurrir.</li>
                 <li>Los fallos que dependen de valores de entrada, como dividir entre cero, aparecen al ejecutar y también se pueden pulsar para volver al código.</li>
             </ul>
-            <p>El análisis continuo se pausa en fuentes mayores de 100000 caracteres para mantener el editor fluido. Al ejecutar se realiza una comprobación completa. El resaltado detallado del código se desactiva por encima de 50000 caracteres.</p>
+            <p>El análisis continuo se pausa en fuentes mayores de 100000 caracteres para mantener el editor fluido. Al ejecutar se realiza una comprobación completa en segundo plano. Los errores de ejecución también conservan su línea y columna y llevan directamente al punto señalado. El resaltado detallado del código se desactiva por encima de 50000 caracteres.</p>
             <p>El autocompletado aparece después de dos letras. Usa las flechas para elegir, <span class="docs-kbd">Tab</span> para insertar y <span class="docs-kbd">Esc</span> para cerrar. <span class="docs-kbd">Ctrl</span> + <span class="docs-kbd">Espacio</span> abre sugerencias del contexto actual.</p>
         </section>
 
@@ -222,7 +222,7 @@ Decir `Hola, ${nombre}. El resultado es ${2 + 3}.`</code></pre>
                 <li>Pulsa <strong>Depurar</strong> para pausar antes de la primera instrucción.</li>
                 <li><strong>Paso</strong> ejecuta una instrucción; <strong>Continuar</strong> avanza hasta un breakpoint o el final.</li>
                 <li><strong>Paso atrás</strong> restaura variables y vuelve a la instrucción anterior. También retira de la consola las salidas del tramo que se repite.</li>
-                <li>Pulsa el margen izquierdo del editor para alternar breakpoints, o escribe un número de línea en la consola.</li>
+                <li>Pulsa el margen izquierdo del editor para alternar breakpoints, o escribe un número de línea en el control de la consola. El campo numérico funciona con teclado y abre el teclado numérico del móvil.</li>
                 <li><strong>Pausar</strong> se detiene en la próxima instrucción. <strong>Detener</strong> cancela la ejecución.</li>
             </ol>
             <p>El depurador guarda hasta 128 pasos recientes para limitar memoria. Al retroceder sobre una solicitud <code>Pedir</code>, el programa vuelve a solicitar el dato. Las entradas ya escritas no se guardan como parte del historial.</p>
@@ -231,7 +231,7 @@ Decir `Hola, ${nombre}. El resultado es ${2 + 3}.`</code></pre>
 
         <section id="proyectos">
             <h2>Proyectos y ejemplos</h2>
-            <p>Abre el icono de carpeta para crear, cambiar, renombrar y eliminar proyectos. Los cambios se guardan automáticamente en el navegador. Los proyectos locales no se comparten entre navegadores o dispositivos.</p>
+            <p>Abre el icono de carpeta para crear, cambiar, renombrar y eliminar proyectos. Los cambios se guardan automáticamente en el navegador. Una copia local del borrador permite recuperar ediciones recientes si el almacenamiento principal falla o la página se cierra de forma inesperada. Los proyectos locales no se comparten entre navegadores o dispositivos.</p>
             <p>Exporta un proyecto como <code>.pseudo</code> o importa un archivo de ese tipo. La opción de respaldo reúne todos los proyectos en un archivo JSON que se puede importar para añadirlos a otro navegador.</p>
             <p>Los ejemplos incluidos cubren saludos, condiciones, subrutinas, calculadora, FizzBuzz, presupuesto y conversiones de temperatura.</p>
         </section>

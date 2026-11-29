@@ -88,9 +88,14 @@ Calculator:
     RE</textarea>
                 </code-input>
                 <footer class="editor-actions" aria-label="Acciones del editor">
+                    <span class="editor-status" id="execution-status" role="status" aria-live="polite"></span>
                     <button class="button--secondary diagnostics-trigger" id="open-diagnostics" type="button" aria-controls="diagnostics-panel" aria-expanded="false" hidden>Revisar</button>
                     <button class="button" id="execute" type="button">Ejecutar</button>
                 </footer>
+                <div class="editor-recovery" id="recovery-notice" role="status" aria-live="polite" hidden>
+                    <span id="recovery-notice-text"></span>
+                    <button class="button--secondary" id="close-recovery-notice" type="button" aria-label="Ocultar aviso de recuperación">×</button>
+                </div>
             </section>
 
             <section class="console" id="console" aria-labelledby="console-heading" aria-label="Consola" hidden>
@@ -133,9 +138,10 @@ Calculator:
                         <form class="breakpoint-form" id="breakpoint-form">
                             <label for="breakpoint-line">Punto de interrupción</label>
                             <div class="breakpoint-input-row">
-                                <input id="breakpoint-line" type="number" min="1" step="1" inputmode="numeric" placeholder="Línea" required>
+                                <input id="breakpoint-line" type="number" min="1" step="1" inputmode="numeric" placeholder="Línea" aria-describedby="breakpoint-help" required>
                                 <button class="button--secondary" type="submit">Añadir</button>
                             </div>
+                            <span class="visually-hidden" id="breakpoint-help">Escribe el número de línea y pulsa Añadir; también puedes tocar el margen del editor.</span>
                         </form>
                         <div class="breakpoint-list" id="breakpoint-list" aria-label="Puntos de interrupción"></div>
                         <div class="debugger-variables">
