@@ -79,9 +79,21 @@ const scanner = (code, options = {}) => {
         tokens.push({ type, content, line: tokenLine, column: tokenColumn });
     };
 
-    const isDigit = character => character >= "0" && character <= "9";
-    const isLetter = character => character === "_" || SCANNER_LETTER.test(character);
-    const isIdentifierPart = character => isLetter(character) || SCANNER_MARK_OR_NUMBER.test(character);
+    const isDigit = character => {
+        const code = character.charCodeAt(0);
+        return code >= 48 && code <= 57;
+    };
+    const isLetter = character => {
+        const code = character.charCodeAt(0);
+        return character === "_" || (code >= 65 && code <= 90) || (code >= 97 && code <= 122) ||
+            (code > 127 && SCANNER_LETTER.test(character));
+    };
+    const isIdentifierPart = character => {
+        const code = character.charCodeAt(0);
+        if (character === "_" || (code >= 48 && code <= 57) || (code >= 65 && code <= 90) ||
+            (code >= 97 && code <= 122)) return true;
+        return code > 127 && (SCANNER_LETTER.test(character) || SCANNER_MARK_OR_NUMBER.test(character));
+    };
 
     const findInterpolationEnd = start => {
         let depth = 1;

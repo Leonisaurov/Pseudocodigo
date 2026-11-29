@@ -10,6 +10,10 @@ Clona el repositorio y sirve la carpeta con cualquier servidor estático. Por ej
 
 Abre http://localhost:8000 en el navegador.
 
+## Autocompletado
+
+Al escribir dos letras aparecen sugerencias de instrucciones, etiquetas y variables conocidas. Usa las flechas para elegir, Tab para completar y Esc para cerrar. Ctrl+Espacio abre las sugerencias del contexto actual. Completar `SI` inserta un bloque con su `FIN`.
+
 ## Ejemplos
 
 La carpeta examples contiene programas ejecutables que muestran entrada y salida, clasificación con condiciones, llamadas a subrutinas y una calculadora con repetición.
