@@ -87,37 +87,69 @@ const AUTOCOMPLETE_SYMBOL_PATTERN = /^[ \t]*([_\p{L}][\p{L}\p{M}\p{N}_]*)[ \t]*(
 const AUTOCOMPLETE_IDENTIFIER_PART = /^[_\p{L}\p{M}\p{N}]$/u;
 let saveTimeout = null;
 let autocompleteController = null;
+let autocompleteIndexRevision = 0;
 let editorInitialized = false;
 let debugCurrentLine = null;
 const debugBreakpointLines = new Set();
 
-const actualizarSimbolosAutocompletado = () => {
-    const editor = document.querySelector("code-input");
-    if (!editor || !autocompleteController) return;
-
+const crearIndiceAutocompletado = source => {
     const symbolsByPrefix = new Map();
     const labelsByPrefix = new Map();
-    for (const match of editor.value.matchAll(AUTOCOMPLETE_SYMBOL_PATTERN)) {
+    const seenSymbolsByPrefix = new Map();
+    const seenLabelsByPrefix = new Map();
+    const sourceText = String(source ?? "");
+    for (const match of sourceText.matchAll(AUTOCOMPLETE_SYMBOL_PATTERN)) {
         const name = match[1] || match[3];
         if (!name) continue;
         const prefix = name.slice(0, 2);
-        const symbol = {
-            label: name,
-            detail: match[2] === ":" ? "Etiqueta" : "Variable",
-            insert: name
-        };
-        let matches = symbolsByPrefix.get(prefix);
-        if (!matches) symbolsByPrefix.set(prefix, matches = []);
-        matches.push(symbol);
-        if (symbol.detail === "Etiqueta") {
+
+        let seenSymbols = seenSymbolsByPrefix.get(prefix);
+        if (!seenSymbols) seenSymbolsByPrefix.set(prefix, seenSymbols = new Set());
+        const detail = match[2] === ":" ? "Etiqueta" : "Variable";
+        const symbolKey = detail + "\0" + name;
+        if (!seenSymbols.has(symbolKey)) {
+            seenSymbols.add(symbolKey);
+            let matches = symbolsByPrefix.get(prefix);
+            if (!matches) symbolsByPrefix.set(prefix, matches = []);
+            matches.push({ label: name, detail, insert: name });
+        }
+
+        if (detail === "Etiqueta") {
+            let seenLabels = seenLabelsByPrefix.get(prefix);
+            if (!seenLabels) seenLabelsByPrefix.set(prefix, seenLabels = new Set());
+            if (seenLabels.has(name)) continue;
+            seenLabels.add(name);
             let labels = labelsByPrefix.get(prefix);
             if (!labels) labelsByPrefix.set(prefix, labels = []);
-            labels.push(symbol);
+            labels.push({ label: name, detail, insert: name });
         }
     }
 
-    autocompleteController.setSymbols(symbolsByPrefix, labelsByPrefix);
+    return { symbolsByPrefix, labelsByPrefix };
 };
+
+const actualizarSimbolosAutocompletado = () => {
+    const editor = document.querySelector("code-input");
+    if (!editor || !autocompleteController) return;
+    const revision = ++autocompleteIndexRevision;
+    if (typeof window.programarIndiceAutocompletado === "function") {
+        window.programarIndiceAutocompletado(editor.value, revision);
+        return;
+    }
+    const index = crearIndiceAutocompletado(editor.value);
+    autocompleteController.setSymbols(index.symbolsByPrefix, index.labelsByPrefix);
+};
+
+window.addEventListener("indice-autocompletado-listo", event => {
+    if (event.detail.revision !== autocompleteIndexRevision || !autocompleteController) return;
+    autocompleteController.setSymbols(event.detail.symbolsByPrefix, event.detail.labelsByPrefix);
+});
+
+window.addEventListener("indice-autocompletado-fallback", event => {
+    if (event.detail.revision !== autocompleteIndexRevision || !autocompleteController) return;
+    const index = crearIndiceAutocompletado(event.detail.source);
+    autocompleteController.setSymbols(index.symbolsByPrefix, index.labelsByPrefix);
+});
 
 const guardarTextoEnAlmacenamiento = (refreshAutocomplete = true) => {
     if (saveTimeout !== null) {

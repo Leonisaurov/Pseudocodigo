@@ -225,20 +225,22 @@ const scanner = (code, options = {}) => {
     };
 
     const readNumber = (startLine, startColumn) => {
-        let value = "";
-        while (isDigit(peek())) value += advance();
+        const start = current;
+        while (isDigit(peek())) advance();
 
         if (peek() === "." && isDigit(peekNext())) {
-            value += advance();
-            while (isDigit(peek())) value += advance();
+            advance();
+            while (isDigit(peek())) advance();
         }
 
-        addToken("Number", value, startLine, startColumn);
+        addToken("Number", source.slice(start, current), startLine, startColumn);
     };
 
     const readIdentifier = (startLine, startColumn) => {
-        let value = advance();
-        while (isIdentifierPart(peek())) value += advance();
+        const start = current;
+        advance();
+        while (isIdentifierPart(peek())) advance();
+        const value = source.slice(start, current);
 
         if (SCANNER_INSTRUCTIONS.has(value)) {
             addToken("INST", value, startLine, startColumn);

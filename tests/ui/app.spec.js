@@ -83,6 +83,12 @@ test("el diagnóstico en vivo analiza fuera del hilo de la interfaz", async ({ p
     await expect(page.locator("#diagnostics-list")).toContainText("variable_ausente");
 });
 
+test("el índice de autocompletado elimina declaraciones repetidas y se calcula en segundo plano", async ({ page }) => {
+    const source = Array.from({ length: 5000 }, () => "total = total + 1").join("\n");
+    await setCode(page, source);
+    await expect.poll(() => page.evaluate(() => autocompleteController.symbolsByPrefix.get("to")?.length || 0)).toBe(1);
+});
+
 test("el diagnóstico anticipa referencias ausentes y permite saltar a la línea", async ({ page }) => {
     await setCode(page, "Decir desconocida\nFIN");
     const trigger = page.locator("#open-diagnostics");

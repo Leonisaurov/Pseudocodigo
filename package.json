@@ -2,7 +2,9 @@
   "private": true,
   "scripts": {
     "test": "node --test",
-    "test:ui": "playwright test"
+    "test:ui": "playwright test",
+    "bench:perf": "node --expose-gc benchmarks/performance.js",
+    "bench:browser": "node benchmarks/browser-performance.js"
   },
   "devDependencies": {
     "@playwright/test": "^1.65.1"

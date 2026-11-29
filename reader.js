@@ -47,8 +47,28 @@ let currentDiagnostics = [];
 let diagnosticsRevision = 0;
 let diagnosticsWorker = null;
 let diagnosticsWorkerRequestId = 0;
-let diagnosticsWorkerRequests = new Map();
+const diagnosticsWorkerRequests = new Map();
 let analysisInProgress = false;
+let sourceLineIndex = null;
+
+const getSourceLineIndex = () => {
+    const source = codeText.value;
+    if (sourceLineIndex && sourceLineIndex.source === source) return sourceLineIndex;
+
+    const starts = [0];
+    const ends = [];
+    for (let index = 0; index < source.length; index++) {
+        const character = source.charCodeAt(index);
+        if (character === 10 || character === 13) {
+            ends.push(index);
+            if (character === 13 && source.charCodeAt(index + 1) === 10) index++;
+            starts.push(index + 1);
+        }
+    }
+    ends.push(source.length);
+    sourceLineIndex = { source, starts, ends };
+    return sourceLineIndex;
+};
 
 const stopDiagnosticsWorker = worker => {
     worker.terminate();
@@ -76,24 +96,49 @@ const getDiagnosticsWorker = () => {
     return worker;
 };
 
+const requestDiagnosticsWorker = (worker, source, options = {}) => {
+    const id = ++diagnosticsWorkerRequestId;
+    return new Promise((resolve, reject) => {
+        diagnosticsWorkerRequests.set(id, { resolve, reject });
+        try {
+            worker.postMessage({ id, source, options });
+        } catch (error) {
+            diagnosticsWorkerRequests.delete(id);
+            reject(error);
+        }
+    });
+};
+
 const analyzeProgramAsync = async (source, options = {}) => {
-    let requestId = null;
     try {
         const worker = getDiagnosticsWorker();
         if (!worker) return analyzeProgram(source, options);
-        requestId = ++diagnosticsWorkerRequestId;
-        return await new Promise((resolve, reject) => {
-            diagnosticsWorkerRequests.set(requestId, { resolve, reject });
-            worker.postMessage({
-                id: requestId,
-                source,
-                options: { ...options, includeProgram: options.includeProgram === true }
-            });
+        return await requestDiagnosticsWorker(worker, source, {
+            ...options,
+            includeProgram: options.includeProgram === true
         });
     } catch (error) {
-        if (requestId !== null) diagnosticsWorkerRequests.delete(requestId);
         // Mantiene el editor funcional en navegadores que bloqueen workers.
         return analyzeProgram(source, options);
+    }
+};
+
+window.programarIndiceAutocompletado = (source, revision) => {
+    try {
+        const worker = getDiagnosticsWorker();
+        if (!worker) throw new Error("Web Worker no disponible");
+        requestDiagnosticsWorker(worker, source, { task: "autocomplete-index" }).then(result => {
+            if (!result || result.task !== "autocomplete-index") throw new Error("Respuesta de índice inválida");
+            window.dispatchEvent(new CustomEvent("indice-autocompletado-listo", {
+                detail: { revision, ...result }
+            }));
+        }).catch(() => window.dispatchEvent(new CustomEvent("indice-autocompletado-fallback", {
+            detail: { revision, source }
+        })));
+    } catch (error) {
+        window.dispatchEvent(new CustomEvent("indice-autocompletado-fallback", {
+            detail: { revision, source }
+        }));
     }
 };
 
@@ -262,17 +307,10 @@ const removeOutputFromStep = stepIndex => {
 
 const goToSourceLocation = location => {
     const textarea = editorElement.textareaElement;
-    const source = textarea.value;
-    const targetLine = Math.min(source.split(/\r\n?|\n/).length, Math.max(1, location.line));
-    let start = 0;
-    for (let line = 1; line < targetLine; line++) {
-        const newline = source.indexOf("\n", start);
-        if (newline === -1) break;
-        start = newline + 1;
-    }
-    let end = source.indexOf("\n", start);
-    if (end === -1) end = source.length;
-    if (end > start && source[end - 1] === "\r") end--;
+    const lineIndex = getSourceLineIndex();
+    const targetLine = Math.min(lineIndex.starts.length, Math.max(1, location.line));
+    const start = lineIndex.starts[targetLine - 1];
+    const end = lineIndex.ends[targetLine - 1];
     const position = Math.min(end, start + Math.max(0, (location.column || 1) - 1));
     const style = getComputedStyle(editorElement);
     const lineHeight = Number.parseFloat(style.lineHeight) || 24;
@@ -343,7 +381,7 @@ const renderDebuggerGutter = () => {
     const lineHeight = Number.parseFloat(style.lineHeight) || 24;
     const paddingTop = Number.parseFloat(style.getPropertyValue("--padding-top")) || 16;
     const borderTop = Number.parseFloat(style.borderTopWidth) || 0;
-    const lineCount = codeText.value.split(/\r\n?|\n/).length;
+    const lineCount = getSourceLineIndex().starts.length;
     const firstLine = Math.max(1, Math.floor((editorElement.scrollTop - paddingTop) / lineHeight) + 1);
     const lastLine = Math.min(lineCount, Math.ceil((editorElement.scrollTop + editorElement.clientHeight - paddingTop) / lineHeight) + 1);
     const rows = document.createDocumentFragment();
@@ -386,8 +424,10 @@ const renderDebuggerPosition = (status, statement, variables) => {
     const line = statement && Number.isInteger(statement.line) ? statement.line : null;
     debugCurrentLine = line;
     debugStatus.textContent = line ? status + " · línea " + line : status;
-    const sourceLines = codeText.value.split(/\r\n?|\n/);
-    debugSource.textContent = line ? sourceLines[line - 1] || "(línea vacía)" : "";
+    const lineIndex = getSourceLineIndex();
+    debugSource.textContent = line
+        ? lineIndex.source.slice(lineIndex.starts[line - 1], lineIndex.ends[line - 1]) || "(línea vacía)"
+        : "";
     renderVariables(variables);
     if (typeof editorElement.scheduleHighlight === "function") editorElement.scheduleHighlight();
     renderDebuggerGutter();
@@ -636,7 +676,7 @@ pauseButton.addEventListener("click", () => {
 breakpointForm.addEventListener("submit", event => {
     event.preventDefault();
     const line = Number(breakpointInput.value);
-    const lineCount = codeText.value.split(/\r\n?|\n/).length;
+    const lineCount = getSourceLineIndex().starts.length;
     if (!Number.isInteger(line) || line < 1 || line > lineCount) {
         breakpointInput.setCustomValidity("Indica una línea entre 1 y " + lineCount + ".");
         breakpointInput.reportValidity();
