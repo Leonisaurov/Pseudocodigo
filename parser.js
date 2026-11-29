@@ -73,6 +73,28 @@ const parser = tokens => {
             const token = previous();
             return { type: "Literal", value: token.content, line: token.line, column: token.column };
         }
+        if (match("TemplateStart")) {
+            const start = previous();
+            const parts = [];
+            while (!isAtEnd() && !check("TemplateEnd")) {
+                if (match("TemplateText")) {
+                    parts.push({ type: "Text", value: previous().content });
+                    continue;
+                }
+                if (match("TemplateExprStart")) {
+                    const expression = withExpressionNesting(parseOr);
+                    consume("TemplateExprEnd", "Falta cerrar la interpolación");
+                    parts.push({ type: "Expression", expression });
+                    continue;
+                }
+                fail("Contenido inesperado en la cadena con interpolación");
+            }
+            consume("TemplateEnd", "Cadena con interpolación sin cerrar");
+            if (parts.length === 1 && parts[0].type === "Text") {
+                return { type: "Literal", value: parts[0].value, line: start.line, column: start.column };
+            }
+            return { type: "Template", parts, line: start.line, column: start.column };
+        }
         if (match("Bool")) {
             const token = previous();
             return { type: "Literal", value: token.content === "verdadero", line: token.line, column: token.column };

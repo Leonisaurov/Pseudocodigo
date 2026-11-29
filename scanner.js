@@ -142,14 +142,14 @@ const scanner = (code, options = {}) => {
     const readString = (quote, startLine, startColumn) => {
         advance();
         const isTemplate = quote === SCANNER_BACKTICK;
+        if (isTemplate) addToken("TemplateStart", null, startLine, startColumn);
         let text = "";
         let textStartLine = line;
         let textStartColumn = column;
         let componentCount = 0;
 
         const emitText = value => {
-            if (componentCount > 0) addToken("Suma", null, textStartLine, textStartColumn);
-            addToken("String", value, textStartLine, textStartColumn);
+            addToken(isTemplate ? "TemplateText" : "String", value, textStartLine, textStartColumn);
             componentCount++;
         };
 
@@ -164,8 +164,7 @@ const scanner = (code, options = {}) => {
             if (expressionTokens.length === 0) {
                 fail("La interpolación no puede estar vacía", expressionLine, expressionColumn);
             }
-            if (componentCount > 0) addToken("Suma", null, expressionLine, expressionColumn);
-            addToken("LParen", null, expressionLine, expressionColumn);
+            addToken("TemplateExprStart", null, expressionLine, expressionColumn);
             for (const token of expressionTokens) tokens.push(token);
         };
 
@@ -175,6 +174,7 @@ const scanner = (code, options = {}) => {
             if (character === quote) {
                 advance();
                 if (text !== "" || componentCount === 0) emitText(text);
+                if (isTemplate) addToken("TemplateEnd", null, line, column);
                 return;
             }
 
@@ -201,7 +201,7 @@ const scanner = (code, options = {}) => {
                 const expression = source.slice(current, expressionEnd);
                 emitInterpolation(expression, expressionLine, expressionColumn);
                 while (current <= expressionEnd) advance();
-                addToken("RParen", null, line, column);
+                addToken("TemplateExprEnd", null, line, column);
                 componentCount++;
                 textStartLine = line;
                 textStartColumn = column;

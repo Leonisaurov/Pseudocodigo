@@ -76,6 +76,17 @@ test("permite expresiones con saltos de línea en interpolaciones", async () => 
     assert.deepEqual(await run(source), ["suma 3"]);
 });
 
+test("las interpolaciones siempre producen texto, también cuando se concatenan", async () => {
+    const delimiter = String.fromCharCode(96);
+    const source = [
+        "Decir " + delimiter + "${1}${2}" + delimiter,
+        "Decir " + delimiter + "${1 + 2}" + delimiter,
+        "Decir " + delimiter + "inicio ${2} fin" + delimiter,
+        "Decir " + delimiter + "${1}" + delimiter + " * 2 == 2"
+    ].join("\n");
+    assert.deepEqual(await run(source), ["12", "3", "inicio 2 fin", true]);
+});
+
 test("permite interpolaciones anidadas y limita su profundidad", async () => {
     const delimiter = String.fromCharCode(96);
     const inner = delimiter + "interior ${nombre}" + delimiter;
@@ -151,6 +162,13 @@ test("detecta bloques SI sin cerrar", () => {
 test("señala etiquetas inexistentes y divisiones por cero", async () => {
     await assert.rejects(run("IR Inexistente\n"), /No existe la etiqueta 'Inexistente'/);
     await assert.rejects(run("resultado = 4 / 0\n"), /No se puede dividir por cero/);
+});
+
+test("rechaza desbordamientos en las operaciones aritméticas", async () => {
+    await assert.rejects(run("Decir (10 ^ 308) + (10 ^ 308)\n"), /La operación no produce un número válido/);
+    await assert.rejects(run("Decir (10 ^ 308) - -(10 ^ 308)\n"), /La operación no produce un número válido/);
+    await assert.rejects(run("Decir (10 ^ 308) * (10 ^ 308)\n"), /La operación no produce un número válido/);
+    await assert.rejects(run("Decir (10 ^ 308) / (10 ^ -308)\n"), /La operación no produce un número válido/);
 });
 
 test("un RE sin llamada pendiente y una entrada cancelada dan errores", async () => {

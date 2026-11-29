@@ -40,6 +40,11 @@ const interpreter = async (program, io = {}) => {
         return value;
     };
 
+    const requireFiniteResult = (value, expression, message = "La operación no produce un número válido") => {
+        if (!Number.isFinite(value)) runtimeError(message, expression);
+        return value;
+    };
+
     for (let index = 0; index < program.length; index++) {
         const statement = program[index];
         if (statement.type !== "Label") continue;
@@ -49,26 +54,27 @@ const interpreter = async (program, io = {}) => {
 
     const applyBinary = (operator, left, right, expression) => {
         switch (operator) {
-            case "Suma":
-                return left + right;
+            case "Suma": {
+                const result = left + right;
+                return typeof result === "number" ? requireFiniteResult(result, expression) : result;
+            }
             case "Resta":
-                return toNumber(left, expression) - toNumber(right, expression);
+                return requireFiniteResult(toNumber(left, expression) - toNumber(right, expression), expression);
             case "Multi":
-                return toNumber(left, expression) * toNumber(right, expression);
+                return requireFiniteResult(toNumber(left, expression) * toNumber(right, expression), expression);
             case "Divi": {
                 const divisor = toNumber(right, expression);
                 if (divisor === 0) runtimeError("No se puede dividir por cero", expression);
-                return toNumber(left, expression) / divisor;
+                return requireFiniteResult(toNumber(left, expression) / divisor, expression);
             }
             case "Modul": {
                 const divisor = toNumber(right, expression);
                 if (divisor === 0) runtimeError("No se puede calcular el módulo entre cero", expression);
-                return toNumber(left, expression) % divisor;
+                return requireFiniteResult(toNumber(left, expression) % divisor, expression);
             }
             case "Pow": {
                 const result = Math.pow(toNumber(left, expression), toNumber(right, expression));
-                if (!Number.isFinite(result)) runtimeError("La potencia no produce un número válido", expression);
-                return result;
+                return requireFiniteResult(result, expression, "La potencia no produce un número válido");
             }
             case "IIGUAL":
                 return left === right;
@@ -144,6 +150,17 @@ const interpreter = async (program, io = {}) => {
         switch (expression.type) {
             case "Literal":
                 return expression.value;
+            case "Template": {
+                if (expression.parts.length === 1) {
+                    const part = expression.parts[0];
+                    return part.type === "Text" ? part.value : String(evaluate(part.expression));
+                }
+                let result = "";
+                for (const part of expression.parts) {
+                    result += part.type === "Text" ? part.value : String(evaluate(part.expression));
+                }
+                return result;
+            }
             case "Variable":
                 return readVariable(expression.name, expression);
             case "Unary": {
