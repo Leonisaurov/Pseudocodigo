@@ -343,6 +343,7 @@ h2 {
 code-input {
     display: grid;
     width: 100%;
+    margin: 0;
     min-height: 320px;
     flex: 1;
     overflow: auto;
@@ -352,6 +353,10 @@ code-input {
     color: var(--text);
     caret-color: var(--text);
     font: 0.95rem/1.55 ui-monospace, SFMono-Regular, Consolas, monospace;
+}
+
+.editor-panel code-input.code-input_loaded {
+    box-sizing: border-box;
 }
 
 code-input strong.token--string {
@@ -494,10 +499,44 @@ code-input textarea[data-code-input-fallback] {
 
     .editor-panel {
         height: 65vh;
-        min-height: 0;
+        height: 65dvh;
+        min-height: 27rem;
     }
 
     .console {
         max-height: 35vh;
+        max-height: 35dvh;
+    }
+}
+
+@media (max-height: 500px) and (min-width: 561px) and (orientation: landscape) {
+    .container {
+        height: 100vh;
+        height: 100dvh;
+        min-height: 100vh;
+        min-height: 100dvh;
+        grid-template-columns: minmax(0, 1fr) minmax(260px, 0.38fr);
+    }
+
+    .editor-panel {
+        height: calc(100vh - 2rem);
+        height: calc(100dvh - 2rem);
+        min-height: 0;
+    }
+
+    code-input,
+    code-input textarea[data-code-input-fallback] {
+        min-height: 0;
+    }
+
+    .console {
+        max-height: calc(100vh - 2rem);
+        max-height: calc(100dvh - 2rem);
+    }
+}
+
+@media (max-height: 500px) and (max-width: 600px) and (orientation: landscape) {
+    h1 {
+        font-size: 0.95rem;
     }
 }
