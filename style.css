@@ -85,6 +85,22 @@ code-input {
     font: 0.95rem/1.55 ui-monospace, SFMono-Regular, Consolas, monospace;
 }
 
+code-input strong.token--string {
+    color: #e2b23a;
+}
+
+code-input strong.token--keyword {
+    color: #337dff;
+}
+
+code-input strong.token--number {
+    color: #ffdb1a;
+}
+
+code-input strong.token--operator {
+    color: #988f81;
+}
+
 code-input textarea[data-code-input-fallback] {
     width: 100%;
     min-height: 320px;

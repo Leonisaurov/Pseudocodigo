@@ -2,7 +2,8 @@ const interpreter = async (program, io = {}) => {
     const variables = new Map();
     const labels = new Map();
     const returnStack = [];
-    const executionStack = [{ statements: program, index: 0 }];
+    let executionStack = [{ statements: program, index: 0 }];
+    const stopProgram = Symbol("stop");
     let executedStatements = 0;
     const maxExecutedStatements = 100000;
 
@@ -44,14 +45,14 @@ const interpreter = async (program, io = {}) => {
         labels.set(statement.name, index);
     }
 
-    const evaluate = async expression => {
+    const evaluate = expression => {
         switch (expression.type) {
             case "Literal":
                 return expression.value;
             case "Variable":
                 return readVariable(expression.name, expression);
             case "Unary": {
-                const operand = await evaluate(expression.operand);
+                const operand = evaluate(expression.operand);
                 switch (expression.op) {
                     case "Resta":
                         return -toNumber(operand, expression);
@@ -68,19 +69,19 @@ const interpreter = async (program, io = {}) => {
                 break;
             }
             case "Logic": {
-                const left = requireBoolean(await evaluate(expression.left), expression.left);
+                const left = requireBoolean(evaluate(expression.left), expression.left);
                 if (expression.op === "Y") {
-                    return left && requireBoolean(await evaluate(expression.right), expression.right);
+                    return left && requireBoolean(evaluate(expression.right), expression.right);
                 }
                 if (expression.op === "O") {
-                    return left || requireBoolean(await evaluate(expression.right), expression.right);
+                    return left || requireBoolean(evaluate(expression.right), expression.right);
                 }
                 runtimeError("Operador lógico desconocido", expression);
                 break;
             }
             case "Binary": {
-                const left = await evaluate(expression.left);
-                const right = await evaluate(expression.right);
+                const left = evaluate(expression.left);
+                const right = evaluate(expression.right);
                 switch (expression.op) {
                     case "Suma":
                         return left + right;
@@ -88,12 +89,16 @@ const interpreter = async (program, io = {}) => {
                         return toNumber(left, expression) - toNumber(right, expression);
                     case "Multi":
                         return toNumber(left, expression) * toNumber(right, expression);
-                    case "Divi":
-                        if (toNumber(right, expression) === 0) runtimeError("No se puede dividir por cero", expression);
-                        return toNumber(left, expression) / toNumber(right, expression);
-                    case "Modul":
-                        if (toNumber(right, expression) === 0) runtimeError("No se puede calcular el módulo entre cero", expression);
-                        return toNumber(left, expression) % toNumber(right, expression);
+                    case "Divi": {
+                        const divisor = toNumber(right, expression);
+                        if (divisor === 0) runtimeError("No se puede dividir por cero", expression);
+                        return toNumber(left, expression) / divisor;
+                    }
+                    case "Modul": {
+                        const divisor = toNumber(right, expression);
+                        if (divisor === 0) runtimeError("No se puede calcular el módulo entre cero", expression);
+                        return toNumber(left, expression) % divisor;
+                    }
                     case "Pow": {
                         const result = Math.pow(toNumber(left, expression), toNumber(right, expression));
                         if (!Number.isFinite(result)) runtimeError("La potencia no produce un número válido", expression);
@@ -125,51 +130,42 @@ const interpreter = async (program, io = {}) => {
         if (typeof value === "boolean") return value;
         if (typeof value === "number" && (value === 0 || value === 1)) return value === 1;
         if (typeof value === "string") {
-            const normalized = value.trim().toLocaleLowerCase();
+            const normalized = value.trim().toLowerCase();
             if (["verdadero", "true", "si", "sí", "1"].includes(normalized)) return true;
             if (["falso", "false", "no", "0", ""].includes(normalized)) return false;
         }
         runtimeError("Booleano solo acepta verdadero/falso, sí/no o 1/0", statement);
     };
 
-    const executeCommand = async statement => {
+    const executeCommand = statement => {
         switch (statement.name) {
             case "Decir":
-                await output(await evaluate(statement.expression));
-                return null;
-            case "Pedir":
-            case "Leer": {
-                const value = await input(statement.target);
-                if (value === null) runtimeError("Se canceló la entrada para '" + statement.target + "'", statement);
-                variables.set(statement.target, value);
-                return null;
-            }
+                output(evaluate(statement.expression));
+                return;
             case "Numero": {
                 const value = toNumber(readVariable(statement.target, statement), statement);
                 variables.set(statement.target, value);
-                return null;
+                return;
             }
             case "Texto":
                 variables.set(statement.target, String(readVariable(statement.target, statement)));
-                return null;
+                return;
             case "Booleano":
                 variables.set(statement.target, toBoolean(readVariable(statement.target, statement), statement));
-                return null;
+                return;
             case "IR": {
                 if (!labels.has(statement.target)) runtimeError("No existe la etiqueta '" + statement.target + "'", statement);
                 if (returnStack.length >= 1000) runtimeError("Se alcanzó el límite de llamadas IR anidadas", statement);
-                returnStack.push(executionStack.map(frame => ({ ...frame })));
-                executionStack.length = 0;
-                executionStack.push({ statements: program, index: labels.get(statement.target) + 1 });
-                return "jump";
+                returnStack.push(executionStack);
+                executionStack = [{ statements: program, index: labels.get(statement.target) + 1 }];
+                return;
             }
             case "RE":
                 if (returnStack.length === 0) runtimeError("RE no tiene una llamada IR pendiente", statement);
-                executionStack.length = 0;
-                executionStack.push(...returnStack.pop());
-                return "jump";
+                executionStack = returnStack.pop();
+                return;
             case "FIN":
-                return "stop";
+                return stopProgram;
             case "DOC":
                 runtimeError("La instrucción DOC aún no tiene una página de documentación", statement);
                 break;
@@ -178,30 +174,36 @@ const interpreter = async (program, io = {}) => {
         }
     };
 
-    const executeStatement = async statement => {
+    const executeStatement = statement => {
         switch (statement.type) {
             case "Label":
-                return null;
+                return;
             case "Assign":
-                variables.set(statement.name, await evaluate(statement.value));
-                return null;
+                variables.set(statement.name, evaluate(statement.value));
+                return;
             case "Command":
                 return executeCommand(statement);
             case "If": {
                 for (const branch of statement.branches) {
-                    if (requireBoolean(await evaluate(branch.condition), branch.condition)) {
+                    if (requireBoolean(evaluate(branch.condition), branch.condition)) {
                         if (branch.body.length > 0) executionStack.push({ statements: branch.body, index: 0 });
-                        return null;
+                        return;
                     }
                 }
                 if (statement.elseBody && statement.elseBody.length > 0) {
                     executionStack.push({ statements: statement.elseBody, index: 0 });
                 }
-                return null;
+                return;
             }
             default:
                 runtimeError("Instrucción desconocida", statement);
         }
+    };
+
+    const readInput = async statement => {
+        const value = await input(statement.target);
+        if (value === null) runtimeError("Se canceló la entrada para '" + statement.target + "'", statement);
+        variables.set(statement.target, value);
     };
 
     while (executionStack.length > 0) {
@@ -216,8 +218,11 @@ const interpreter = async (program, io = {}) => {
         if (executedStatements > maxExecutedStatements) {
             runtimeError("El programa superó el límite de 100000 instrucciones", statement);
         }
-        const signal = await executeStatement(statement);
-        if (signal === "stop") return;
+        if (statement.type === "Command" && (statement.name === "Pedir" || statement.name === "Leer")) {
+            await readInput(statement);
+            continue;
+        }
+        if (executeStatement(statement) === stopProgram) return;
     }
 };
 

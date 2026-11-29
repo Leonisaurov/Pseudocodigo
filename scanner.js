@@ -1,22 +1,64 @@
+const SCANNER_BACKTICK = String.fromCharCode(96);
+const SCANNER_INSTRUCTIONS = new Set([
+    "Leer", "Decir", "Pedir", "Numero", "Texto", "Booleano",
+    "IR", "RE", "SI", "SINO", "SINOT", "FIN", "DOC"
+]);
+const SCANNER_LETTER = /\p{L}/u;
+const SCANNER_MARK_OR_NUMBER = /[\p{M}\p{N}]/u;
+const SCANNER_DOUBLE_TOKENS = {
+    "!=": "BIGUAL",
+    "==": "IIGUAL",
+    "<=": "MenorI",
+    ">=": "MayorI"
+};
+const SCANNER_SINGLE_TOKENS = {
+    "+": "Suma",
+    "-": "Resta",
+    "*": "Multi",
+    "/": "Divi",
+    "%": "Modul",
+    "^": "Pow",
+    "√": "Sqrt",
+    "!": "Bang",
+    "=": "IGUAL",
+    "<": "Menor",
+    ">": "Mayor",
+    ":": "PP",
+    "(": "LParen",
+    ")": "RParen"
+};
+const SCANNER_ESCAPES = {
+    n: "\n",
+    r: "\r",
+    t: "\t",
+    "\\": "\\",
+    "\"": "\"",
+    "'": "'",
+    "$": "$"
+};
+
 const scanner = (code, options = {}) => {
-    const source = Array.from(String(code ?? ""));
+    const source = String(code ?? "");
     const tokens = [];
-    const instructions = new Set([
-        "Leer", "Decir", "Pedir", "Numero", "Texto", "Booleano",
-        "IR", "RE", "SI", "SINO", "SINOT", "FIN", "DOC"
-    ]);
     let current = 0;
     let line = options.line || 1;
     let column = options.column || 1;
 
     const isAtEnd = () => current >= source.length;
-    const peek = () => isAtEnd() ? "\0" : source[current];
-    const peekNext = () => current + 1 >= source.length ? "\0" : source[current + 1];
-    const location = () => ({ line, column });
+    const charAt = index => {
+        if (index >= source.length) return "\0";
+        const first = source.charCodeAt(index);
+        return first >= 0xD800 && first <= 0xDBFF && index + 1 < source.length
+            ? source.slice(index, index + 2)
+            : source[index];
+    };
+    const peek = () => charAt(current);
+    const peekNext = () => charAt(current + peek().length);
 
     const advance = () => {
         if (isAtEnd()) return "\0";
-        const character = source[current++];
+        const character = charAt(current);
+        current += character.length;
         if (character === "\n") {
             line++;
             column = 1;
@@ -26,20 +68,20 @@ const scanner = (code, options = {}) => {
         return character;
     };
 
-    const fail = (message, where = location()) => {
-        const error = new SyntaxError(message + " (línea " + where.line + ", columna " + where.column + ")");
-        error.line = where.line;
-        error.column = where.column;
+    const fail = (message, errorLine = line, errorColumn = column) => {
+        const error = new SyntaxError(message + " (línea " + errorLine + ", columna " + errorColumn + ")");
+        error.line = errorLine;
+        error.column = errorColumn;
         throw error;
     };
 
-    const addToken = (type, content = null, where = location(), lexeme = null) => {
-        tokens.push({ type, content, line: where.line, column: where.column, lexeme });
+    const addToken = (type, content = null, tokenLine = line, tokenColumn = column) => {
+        tokens.push({ type, content, line: tokenLine, column: tokenColumn });
     };
 
     const isDigit = character => character >= "0" && character <= "9";
-    const isLetter = character => character === "_" || /\p{L}/u.test(character);
-    const isIdentifierPart = character => isLetter(character) || /\p{M}|\p{N}/u.test(character);
+    const isLetter = character => character === "_" || SCANNER_LETTER.test(character);
+    const isIdentifierPart = character => isLetter(character) || SCANNER_MARK_OR_NUMBER.test(character);
 
     const findInterpolationEnd = start => {
         let depth = 1;
@@ -61,11 +103,11 @@ const scanner = (code, options = {}) => {
                 continue;
             }
 
-            if ((character === "/" && next === "/")) {
+            if (character === "/" && next === "/") {
                 while (index < source.length && source[index] !== "\n") index++;
                 continue;
             }
-            if (character === '"' || character === "'" || character === String.fromCharCode(96)) {
+            if (character === "\"" || character === "'" || character === SCANNER_BACKTICK) {
                 quote = character;
             } else if (character === "{") {
                 depth++;
@@ -77,31 +119,32 @@ const scanner = (code, options = {}) => {
         return -1;
     };
 
-    const readString = (quote, start) => {
+    const readString = (quote, startLine, startColumn) => {
         advance();
-        const isTemplate = quote === String.fromCharCode(96);
+        const isTemplate = quote === SCANNER_BACKTICK;
         let text = "";
-        let textStart = location();
+        let textStartLine = line;
+        let textStartColumn = column;
         let componentCount = 0;
 
         const emitText = value => {
-            if (componentCount > 0) addToken("Suma", null, textStart);
-            addToken("String", value, textStart);
+            if (componentCount > 0) addToken("Suma", null, textStartLine, textStartColumn);
+            addToken("String", value, textStartLine, textStartColumn);
             componentCount++;
         };
 
-        const emitInterpolation = (expression, expressionStart) => {
+        const emitInterpolation = (expression, expressionLine, expressionColumn) => {
             const expressionTokens = scanner(expression, {
-                line: expressionStart.line,
-                column: expressionStart.column,
+                line: expressionLine,
+                column: expressionColumn,
                 suppressFinalNewline: true
             }).filter(token => token.type !== "NL");
 
             if (expressionTokens.length === 0) {
-                fail("La interpolación no puede estar vacía", expressionStart);
+                fail("La interpolación no puede estar vacía", expressionLine, expressionColumn);
             }
-            if (componentCount > 0) addToken("Suma", null, expressionStart);
-            tokens.push(...expressionTokens);
+            if (componentCount > 0) addToken("Suma", null, expressionLine, expressionColumn);
+            for (const token of expressionTokens) tokens.push(token);
             componentCount++;
         };
 
@@ -115,7 +158,7 @@ const scanner = (code, options = {}) => {
             }
 
             if (character === "\n" && !isTemplate) {
-                fail("Las cadenas entre comillas no pueden ocupar varias líneas", location());
+                fail("Las cadenas entre comillas no pueden ocupar varias líneas");
             }
 
             if (isTemplate && character === "$" && peekNext() === "{") {
@@ -123,43 +166,38 @@ const scanner = (code, options = {}) => {
                 text = "";
                 advance();
                 advance();
-                const expressionStart = location();
+                const expressionLine = line;
+                const expressionColumn = column;
                 const expressionEnd = findInterpolationEnd(current);
                 if (expressionEnd < 0) {
-                    fail("Falta cerrar la interpolación", expressionStart);
+                    fail("Falta cerrar la interpolación", expressionLine, expressionColumn);
                 }
 
-                const expression = source.slice(current, expressionEnd).join("");
-                emitInterpolation(expression, expressionStart);
+                const expression = source.slice(current, expressionEnd);
+                emitInterpolation(expression, expressionLine, expressionColumn);
                 while (current <= expressionEnd) advance();
-                textStart = location();
+                textStartLine = line;
+                textStartColumn = column;
                 continue;
             }
 
             if (character === "\\") {
                 advance();
-                if (isAtEnd()) fail("Falta un carácter después de la barra de escape", location());
+                if (isAtEnd()) fail("Falta un carácter después de la barra de escape");
                 const escaped = advance();
-                const escapes = {
-                    n: "\n",
-                    r: "\r",
-                    t: "\t",
-                    "\\": "\\",
-                    "\"": "\"",
-                    "'": "'",
-                    "$": "$"
-                };
-                text += Object.prototype.hasOwnProperty.call(escapes, escaped) ? escapes[escaped] : escaped;
+                text += Object.prototype.hasOwnProperty.call(SCANNER_ESCAPES, escaped)
+                    ? SCANNER_ESCAPES[escaped]
+                    : escaped;
                 continue;
             }
 
             text += advance();
         }
 
-        fail("Cadena sin cerrar", start);
+        fail("Cadena sin cerrar", startLine, startColumn);
     };
 
-    const readNumber = start => {
+    const readNumber = (startLine, startColumn) => {
         let value = "";
         while (isDigit(peek())) value += advance();
 
@@ -168,26 +206,27 @@ const scanner = (code, options = {}) => {
             while (isDigit(peek())) value += advance();
         }
 
-        addToken("Number", value, start, value);
+        addToken("Number", value, startLine, startColumn);
     };
 
-    const readIdentifier = start => {
+    const readIdentifier = (startLine, startColumn) => {
         let value = advance();
         while (isIdentifierPart(peek())) value += advance();
 
-        if (instructions.has(value)) {
-            addToken("INST", value, start, value);
+        if (SCANNER_INSTRUCTIONS.has(value)) {
+            addToken("INST", value, startLine, startColumn);
         } else if (value === "verdadero" || value === "falso") {
-            addToken("Bool", value, start, value);
+            addToken("Bool", value, startLine, startColumn);
         } else if (value === "y" || value === "o") {
-            addToken(value.toUpperCase(), value, start, value);
+            addToken(value.toUpperCase(), value, startLine, startColumn);
         } else {
-            addToken("IDENT", value, start, value);
+            addToken("IDENT", value, startLine, startColumn);
         }
     };
 
     while (!isAtEnd()) {
-        const start = location();
+        const startLine = line;
+        const startColumn = column;
         const character = peek();
 
         if (character === " " || character === "\t" || character === "\r") {
@@ -197,7 +236,7 @@ const scanner = (code, options = {}) => {
         if (character === "\n") {
             advance();
             if (tokens.length > 0 && tokens[tokens.length - 1].type !== "NL") {
-                addToken("NL", null, start, "\n");
+                addToken("NL", null, startLine, startColumn);
             }
             continue;
         }
@@ -208,60 +247,39 @@ const scanner = (code, options = {}) => {
             continue;
         }
         if (isDigit(character)) {
-            readNumber(start);
+            readNumber(startLine, startColumn);
             continue;
         }
         if (isLetter(character)) {
-            readIdentifier(start);
+            readIdentifier(startLine, startColumn);
             continue;
         }
-        if (character === "\"" || character === "'" || character === String.fromCharCode(96)) {
-            readString(character, start);
+        if (character === "\"" || character === "'" || character === SCANNER_BACKTICK) {
+            readString(character, startLine, startColumn);
             continue;
         }
 
-        const doubleCharacterTokens = {
-            "!=": "BIGUAL",
-            "==": "IIGUAL",
-            "<=": "MenorI",
-            ">=": "MayorI"
-        };
         const pair = character + peekNext();
-        if (doubleCharacterTokens[pair]) {
+        const doubleToken = SCANNER_DOUBLE_TOKENS[pair];
+        if (doubleToken) {
             advance();
             advance();
-            addToken(doubleCharacterTokens[pair], null, start, pair);
+            addToken(doubleToken, null, startLine, startColumn);
             continue;
         }
 
-        const singleCharacterTokens = {
-            "+": "Suma",
-            "-": "Resta",
-            "*": "Multi",
-            "/": "Divi",
-            "%": "Modul",
-            "^": "Pow",
-            "√": "Sqrt",
-            "!": "Bang",
-            "=": "IGUAL",
-            "<": "Menor",
-            ">": "Mayor",
-            ":": "PP",
-            "(": "LParen",
-            ")": "RParen"
-        };
-        const type = singleCharacterTokens[character];
-        if (type) {
+        const singleToken = SCANNER_SINGLE_TOKENS[character];
+        if (singleToken) {
             advance();
-            addToken(type, null, start, character);
+            addToken(singleToken, null, startLine, startColumn);
             continue;
         }
 
-        fail("Carácter no reconocido: " + JSON.stringify(character), start);
+        fail("Carácter no reconocido: " + JSON.stringify(character), startLine, startColumn);
     }
 
     if (!options.suppressFinalNewline && tokens.length > 0 && tokens[tokens.length - 1].type !== "NL") {
-        addToken("NL", null, location(), "\n");
+        addToken("NL", null);
     }
     return tokens;
 };

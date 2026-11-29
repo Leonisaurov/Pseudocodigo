@@ -5,20 +5,19 @@ const parser = tokens => {
     const isAtEnd = () => current >= tokens.length;
     const peek = () => isAtEnd() ? null : tokens[current];
     const previous = () => current === 0 ? null : tokens[current - 1];
-    const check = type => !isAtEnd() && peek().type === type;
-    const checkInstruction = name => check("INST") && peek().content === name;
+    const check = type => current < tokens.length && tokens[current].type === type;
+    const checkInstruction = name => current < tokens.length && tokens[current].type === "INST" && tokens[current].content === name;
 
     const advance = () => {
         if (!isAtEnd()) current++;
         return previous();
     };
 
-    const match = (...types) => {
-        for (const type of types) {
-            if (check(type)) {
-                advance();
-                return true;
-            }
+    const match = (first, second, third, fourth) => {
+        if (check(first) || (second !== undefined && check(second)) ||
+            (third !== undefined && check(third)) || (fourth !== undefined && check(fourth))) {
+            advance();
+            return true;
         }
         return false;
     };

@@ -1,6 +1,21 @@
 const EDITOR_STORAGE_KEY = "pseudocodigo.editor.v1";
+const HIGHLIGHT_TOKEN_PATTERN = /\x60(?:\\.|[^\x60\\])*\x60|"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'|\b(?:Booleano|Decir|DOC|FIN|IR|Leer|Numero|Pedir|RE|SI|SINO|SINOT|Texto)\b|\b(?:verdadero|falso|y|o)\b|\b\d+(?:\.\d+)?\b|==|!=|<=|>=|[+\-*/%^√=<>:!]/gu;
+const HTML_ESCAPE_PATTERN = /[&<>"']/g;
+const HTML_ESCAPE_VALUES = {
+    "&": "&amp;",
+    "<": "&lt;",
+    ">": "&gt;",
+    "\"": "&quot;",
+    "'": "&#39;"
+};
+const HIGHLIGHT_KEYWORD_PATTERN = /^(Booleano|Decir|DOC|FIN|IR|Leer|Numero|Pedir|RE|SI|SINO|SINOT|Texto|verdadero|falso|y|o)$/;
+let saveTimeout = null;
 
 const guardarTextoEnAlmacenamiento = () => {
+    if (saveTimeout !== null) {
+        window.clearTimeout(saveTimeout);
+        saveTimeout = null;
+    }
     const editor = document.querySelector("code-input");
     if (!editor) return;
 
@@ -9,6 +24,11 @@ const guardarTextoEnAlmacenamiento = () => {
     } catch (error) {
         // El navegador puede bloquear el almacenamiento local.
     }
+};
+
+const programarGuardado = () => {
+    if (saveTimeout !== null) window.clearTimeout(saveTimeout);
+    saveTimeout = window.setTimeout(guardarTextoEnAlmacenamiento, 250);
 };
 
 const cargarTextoDesdeAlmacenamiento = () => {
@@ -25,33 +45,30 @@ const cargarTextoDesdeAlmacenamiento = () => {
 
 const resaltarCodigo = resultElement => {
     const source = resultElement.textContent;
-    const tokenPattern = /\x60(?:\\.|[^\x60\\])*\x60|"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'|\b(?:Booleano|Decir|DOC|FIN|IR|Leer|Numero|Pedir|RE|SI|SINO|SINOT|Texto)\b|\b(?:verdadero|falso|y|o)\b|\b\d+(?:\.\d+)?\b|==|!=|<=|>=|[+\-*/%^√=<>:!]/gu;
-    const fragment = document.createDocumentFragment();
+    const html = [];
     let lastIndex = 0;
 
-    for (const match of source.matchAll(tokenPattern)) {
+    for (const match of source.matchAll(HIGHLIGHT_TOKEN_PATTERN)) {
         const token = match[0];
         const index = match.index;
-        fragment.append(document.createTextNode(source.slice(lastIndex, index)));
-
-        const highlighted = document.createElement("strong");
-        highlighted.textContent = token;
+        html.push(escapeHTML(source.slice(lastIndex, index)));
+        let tokenClass = "token--operator";
         if (/^["'\x60]/.test(token)) {
-            highlighted.style.color = "#e2b23a";
-        } else if (/^(Booleano|Decir|DOC|FIN|IR|Leer|Numero|Pedir|RE|SI|SINO|SINOT|Texto|verdadero|falso|y|o)$/.test(token)) {
-            highlighted.style.color = "#337dff";
+            tokenClass = "token--string";
+        } else if (HIGHLIGHT_KEYWORD_PATTERN.test(token)) {
+            tokenClass = "token--keyword";
         } else if (/^\d/.test(token)) {
-            highlighted.style.color = "#ffdb1a";
-        } else {
-            highlighted.style.color = "#988f81";
+            tokenClass = "token--number";
         }
-        fragment.append(highlighted);
+        html.push('<strong class="', tokenClass, '">', escapeHTML(token), "</strong>");
         lastIndex = index + token.length;
     }
 
-    fragment.append(document.createTextNode(source.slice(lastIndex)));
-    resultElement.replaceChildren(fragment);
+    html.push(escapeHTML(source.slice(lastIndex)));
+    resultElement.innerHTML = html.join("");
 };
+
+const escapeHTML = value => value.replace(HTML_ESCAPE_PATTERN, character => HTML_ESCAPE_VALUES[character]);
 
 codeInput.registerTemplate(
     "syntax-highlighted",
@@ -74,5 +91,7 @@ codeInput.registerTemplate(
 window.addEventListener("DOMContentLoaded", () => {
     cargarTextoDesdeAlmacenamiento();
     const editor = document.querySelector("code-input");
-    if (editor) editor.addEventListener("input", guardarTextoEnAlmacenamiento);
+    if (editor) editor.addEventListener("input", programarGuardado);
 });
+
+window.addEventListener("pagehide", guardarTextoEnAlmacenamiento);
